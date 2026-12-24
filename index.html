@@ -22,7 +22,7 @@
 
 :root {
   --bg: #000000;
-  --app-bg: #0c0c0c;
+  --app-bg: #121212;
   --surface: #181818;
   --surface-2: #242424;
   --surface-3: #2a2a2a;
@@ -30,16 +30,19 @@
   --green: #1ed760;
   --green-dark: #169c46;
   --text: #ffffff;
-  --text-sub: #a7a7a7;
+  --text-sub: #b3b3b3;
   --text-muted: #727272;
   --mini-bg: #1f3d2b; /* dark and bright shade of the current cover, set by applyTint() */
   --tint-hi: #2f6344;
   --border: rgba(255, 255, 255, 0.08);
   --nav-h: 64px;
-  --mini-h: 58px;
+  --mini-h: 54px;
+  --card: clamp(158px, 52vw, 212px); /* station and mix covers */
   --safe-b: env(safe-area-inset-bottom, 0px);
   --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
+
+button { font-family: inherit; }
 
 html, body {
   width: 100%;
@@ -126,7 +129,7 @@ body {
 }
 
 .page-title {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text);
@@ -168,7 +171,7 @@ body {
   background: var(--surface-3);
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -179,7 +182,7 @@ body {
 .chip.active {
   background: var(--green);
   color: #000000;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .chip-icon-only {
@@ -191,7 +194,7 @@ body {
 
 /* Section Container */
 .section {
-  padding: 12px 16px 6px;
+  padding: 18px 15px 6px;
 }
 
 .section-heading {
@@ -199,7 +202,7 @@ body {
   font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--text);
-  margin: 8px 0 10px;
+  margin: 8px 0 11px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -218,17 +221,17 @@ body {
 .quick-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 6px 16px 8px;
+  gap: 7px;
+  padding: 4px 15px 8px;
 }
 
 .quick-card {
   display: flex;
   align-items: center;
-  background: var(--surface-2);
-  border-radius: 10px;
+  background: #2a2a2a;
+  border-radius: 5px;
   overflow: hidden;
-  height: 54px;
+  height: 56px;
   cursor: pointer;
   border: none;
   text-align: left;
@@ -239,8 +242,8 @@ body {
 .quick-card:active { background: #333; transform: scale(0.98); }
 
 .quick-thumb {
-  width: 54px;
-  height: 54px;
+  width: 56px;
+  height: 56px;
   flex-shrink: 0;
   background: #333;
   object-fit: cover;
@@ -248,124 +251,120 @@ body {
 }
 
 .quick-title {
-  padding: 0 9px;
-  font-size: 12.5px;
+  padding: 0 6px 0 8px;
+  font-size: 15px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.38;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  letter-spacing: -0.015em;
 }
+
+/* three lines for a long name, such as "Faheem Abdullah Radio" */
+.quick-title.long { font-size: 13px; line-height: 1.22; -webkit-line-clamp: 3; }
 
 /* Horizontal Shelf */
 .h-shelf {
   display: flex;
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
-  padding: 0 16px 10px;
+  padding: 0 15px 10px;
   scrollbar-width: none;
 }
 .h-shelf::-webkit-scrollbar { display: none; }
 
 /* Recommended Station Card */
 .station-wrap {
-  width: 158px;
+  width: var(--card);
   flex-shrink: 0;
   cursor: pointer;
   transition: transform 0.14s;
 }
 .station-wrap:active { transform: scale(0.97); }
-
+/* Every measure is a part of the cover, so the small one in the top cards looks the same */
 .station-art {
+  --u: calc(var(--card) / 187);
   position: relative;
-  width: 158px;
-  height: 158px;
-  border-radius: 14px;
+  width: calc(var(--u) * 187);
+  height: calc(var(--u) * 187);
+  border-radius: calc(var(--u) * 6);
   overflow: hidden;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  flex-shrink: 0;
 }
-
-.station-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  z-index: 2;
-}
-
 .station-logo {
-  width: 22px;
-  height: 22px;
+  position: absolute;
+  top: calc(var(--u) * 7);
+  left: calc(var(--u) * 7);
+  width: calc(var(--u) * 19);
+  height: calc(var(--u) * 19);
   border-radius: 50%;
   background: #000;
   overflow: hidden;
 }
-
 .station-tag {
-  font-size: 10px;
+  position: absolute;
+  top: calc(var(--u) * 9);
+  right: calc(var(--u) * 7);
+  font-size: calc(var(--u) * 11.5);
+  line-height: 1.2;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   color: #0b0b0b;
 }
-
-.station-circles {
-  position: relative;
-  height: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 2px 0;
-}
-
 .st-circ {
+  position: absolute;
   border-radius: 50%;
   object-fit: cover;
   background: #222;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.28);
 }
-.st-circ.side {
-  width: 50px;
-  height: 50px;
-  opacity: 0.94;
-}
-.st-circ.side.left { margin-right: -14px; z-index: 1; }
-.st-circ.side.right { margin-left: -14px; z-index: 1; }
+.st-circ.side { width: 37%; height: 37%; top: 25%; }
+.st-circ.side.left { left: -5%; }
+.st-circ.side.right { right: -5%; }
 .st-circ.center {
-  width: 74px;
-  height: 74px;
+  width: 53%;
+  height: 53%;
+  top: 17%;
+  left: 23.5%;
   z-index: 2;
-  border: 2px solid rgba(255,255,255,0.35);
+  border: calc(var(--u) * 3) solid var(--st-bg);
 }
-
 .station-name-in {
-  font-size: 18px;
-  font-weight: 900;
+  position: absolute;
+  left: calc(var(--u) * 9);
+  right: calc(var(--u) * 9);
+  bottom: calc(var(--u) * 11);
+  font-size: calc(var(--u) * var(--fit, 20));
+  font-weight: 800;
   color: #0a0a0a;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  z-index: 2;
 }
-
+.quick-radio {
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.quick-radio .station-art { --u: calc(45px / 187); }
 .station-sub {
-  margin-top: 7px;
-  font-size: 12px;
-  line-height: 1.38;
+  margin-top: 10px;
+  font-size: 14.5px;
+  line-height: 1.42;
   color: var(--text-sub);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  letter-spacing: -0.01em;
 }
 
 /* Top Mixes Square Cards */
 .mix-wrap {
-  width: 158px;
+  width: var(--card);
   flex-shrink: 0;
   cursor: pointer;
   transition: transform 0.14s;
@@ -374,9 +373,9 @@ body {
 
 .mix-art {
   position: relative;
-  width: 158px;
-  height: 158px;
-  border-radius: 14px;
+  width: var(--card);
+  height: var(--card);
+  border-radius: 6px;
   overflow: hidden;
   background: #222;
 }
@@ -388,22 +387,23 @@ body {
 }
 .mix-badge {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 20px;
-  height: 20px;
+  top: 7px;
+  left: 7px;
+  width: 19px;
+  height: 19px;
   border-radius: 50%;
-  background: rgba(0,0,0,0.55);
+  background: #000;
   display: grid;
   place-items: center;
+  overflow: hidden;
 }
 .mix-overlay {
   position: absolute;
-  inset: auto 0 0 0;
+  inset: auto 0 10px 0;
   display: flex;
   align-items: stretch;
-  gap: 6px;
-  height: 38px;
+  gap: 8px;
+  height: 25px;
 }
 /* small block + band in the colour of the mix */
 .mix-overlay::before {
@@ -415,11 +415,11 @@ body {
 .mix-title {
   flex: 1;
   min-width: 0;
-  padding: 0 7px;
-  line-height: 38px;
-  font-size: 13.5px;
+  padding: 0 8px;
+  line-height: 25px;
+  font-size: calc(var(--fit, 17) * 1px);
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   color: #0b0b0b;
   background: var(--mix-accent, #1ed760);
   white-space: nowrap;
@@ -427,9 +427,14 @@ body {
   text-overflow: ellipsis;
 }
 
+@media (max-width: 345px) {
+  .quick-title { font-size: 13px; line-height: 1.22; -webkit-line-clamp: 3; }
+  .mix-title { font-size: min(14px, calc(var(--fit, 17) * 1px)); }
+}
+
 /* NEW LAYOUT 1: Horizontal Circular Artist Portraits */
 .artist-card {
-  width: 118px;
+  width: 140px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -440,8 +445,8 @@ body {
 }
 .artist-card:active { transform: scale(0.96); }
 .artist-card img {
-  width: 114px;
-  height: 114px;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
   object-fit: cover;
   background: #222;
@@ -449,7 +454,7 @@ body {
 }
 .artist-card-name {
   margin-top: 8px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
   width: 100%;
@@ -458,7 +463,7 @@ body {
   text-overflow: ellipsis;
 }
 .artist-card-role {
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: var(--text-sub);
   margin-top: 2px;
 }
@@ -466,9 +471,9 @@ body {
 /* NEW LAYOUT 2: Wide Mood / Vibe Spotlight Cards */
 .mood-card {
   position: relative;
-  width: 228px;
-  height: 122px;
-  border-radius: 10px;
+  width: 272px;
+  height: 148px;
+  border-radius: 8px;
   overflow: hidden;
   flex-shrink: 0;
   cursor: pointer;
@@ -502,19 +507,19 @@ body {
   gap: 8px;
 }
 .mood-title {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 800;
   color: #fff;
   line-height: 1.15;
 }
 .mood-sub {
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: rgba(255,255,255,0.8);
   margin-top: 3px;
 }
 .mood-play {
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background: var(--green);
   color: #000;
@@ -526,7 +531,7 @@ body {
 
 /* NEW LAYOUT 3: Single / Album Square Cards (Tap to Play Directly) */
 .single-card {
-  width: 142px;
+  width: 164px;
   flex-shrink: 0;
   cursor: pointer;
   transition: transform 0.14s;
@@ -534,9 +539,9 @@ body {
 .single-card:active { transform: scale(0.97); }
 .single-art-wrap {
   position: relative;
-  width: 142px;
-  height: 142px;
-  border-radius: 8px;
+  width: 164px;
+  height: 164px;
+  border-radius: 6px;
   overflow: hidden;
   background: #222;
 }
@@ -564,7 +569,7 @@ body {
 }
 .single-title {
   margin-top: 7px;
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
@@ -573,7 +578,7 @@ body {
 }
 .single-card.playing .single-title { color: var(--green); }
 .single-artist {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-sub);
   margin-top: 2px;
   white-space: nowrap;
@@ -586,14 +591,14 @@ body {
   display: flex;
   gap: 12px;
   overflow-x: auto;
-  padding: 0 16px 10px;
+  padding: 0 15px 10px;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 .snap-cols::-webkit-scrollbar { display: none; }
 .snap-col {
-  width: 82%;
-  max-width: 320px;
+  width: 88%;
+  max-width: 350px;
   flex-shrink: 0;
   scroll-snap-align: start;
   display: flex;
@@ -603,7 +608,7 @@ body {
 .compact-track {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 6px;
   border-radius: 8px;
   background: rgba(255,255,255,0.03);
@@ -612,8 +617,8 @@ body {
 .compact-track:active { background: rgba(255,255,255,0.09); }
 .compact-track.playing .ct-title { color: var(--green); }
 .compact-track img {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border-radius: 6px;
   object-fit: cover;
   background: #222;
@@ -621,14 +626,14 @@ body {
 }
 .ct-meta { flex: 1; min-width: 0; }
 .ct-title {
-  font-size: 14px;
+  font-size: 15.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .ct-sub {
-  font-size: 12px;
+  font-size: 13.5px;
   color: var(--text-sub);
   margin-top: 2px;
   white-space: nowrap;
@@ -724,7 +729,7 @@ body {
 
 .cat-card {
   position: relative;
-  height: 92px;
+  height: 102px;
   border-radius: 7px;
   overflow: hidden;
   padding: 12px;
@@ -735,7 +740,7 @@ body {
 }
 .cat-card:active { transform: scale(0.97); }
 .cat-title {
-  font-size: 15.5px;
+  font-size: 17px;
   font-weight: 800;
   color: #fff;
   max-width: 68%;
@@ -747,8 +752,8 @@ body {
   position: absolute;
   right: -12px;
   bottom: -6px;
-  width: 66px;
-  height: 66px;
+  width: 74px;
+  height: 74px;
   border-radius: 6px;
   object-fit: cover;
   transform: rotate(24deg);
@@ -759,8 +764,8 @@ body {
 /* Discover Vertical Portrait Cards */
 .discover-card {
   position: relative;
-  width: 118px;
-  height: 188px;
+  width: 140px;
+  height: 222px;
   border-radius: 10px;
   overflow: hidden;
   flex-shrink: 0;
@@ -785,7 +790,7 @@ body {
   left: 10px;
   right: 10px;
   bottom: 12px;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
   color: #fff;
   line-height: 1.2;
@@ -826,7 +831,7 @@ body {
   background: transparent;
   color: var(--text);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 14.5px;
   font-weight: 700;
   cursor: pointer;
 }
@@ -862,8 +867,8 @@ body {
   gap: 8px;
 }
 .lib-art {
-  width: 60px;
-  height: 60px;
+  width: 66px;
+  height: 66px;
   border-radius: 6px;
   object-fit: cover;
   background: var(--surface-2);
@@ -891,7 +896,7 @@ body {
 
 .lib-meta { min-width: 0; flex: 1; }
 .lib-name {
-  font-size: 15.5px;
+  font-size: 16.5px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -899,7 +904,7 @@ body {
   text-overflow: ellipsis;
 }
 .lib-sub {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-sub);
   margin-top: 3px;
   white-space: nowrap;
@@ -916,8 +921,8 @@ body {
 .track-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 9px 4px;
+  gap: 13px;
+  padding: 8px 2px;
   border-radius: 8px;
   cursor: pointer;
   transition: background 0.14s;
@@ -925,8 +930,8 @@ body {
 .track-row:active { background: rgba(255,255,255,0.08); }
 .track-row.playing .track-name { color: var(--green); }
 .track-thumb {
-  width: 48px;
-  height: 48px;
+  width: 54px;
+  height: 54px;
   border-radius: 5px;
   object-fit: cover;
   background: #242424;
@@ -934,7 +939,7 @@ body {
 }
 .track-info { flex: 1; min-width: 0; }
 .track-name {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text);
   white-space: nowrap;
@@ -942,9 +947,9 @@ body {
   text-overflow: ellipsis;
 }
 .track-artist {
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--text-sub);
-  margin-top: 2px;
+  margin-top: 3px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1037,13 +1042,13 @@ body {
 /* Floating Mini Player (hidden until user plays a track) */
 .mini-player {
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 7px;
+  right: 7px;
   bottom: calc(var(--nav-h) + var(--safe-b) + 4px);
   height: var(--mini-h);
-  background: linear-gradient(105deg, #0b0b0b 0%, var(--mini-bg) 55%, var(--tint-hi) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 16px;
+  background: var(--mini-bg);
+  border: none;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   padding: 0 10px 0 8px;
@@ -1056,9 +1061,9 @@ body {
 .mini-player.hidden { display: none; }
 
 .mini-thumb {
-  width: 42px;
-  height: 42px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 5px;
   object-fit: cover;
   background: #222;
   display: block;
@@ -1081,7 +1086,7 @@ body {
   min-width: 0;
 }
 .mini-title {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
@@ -1089,11 +1094,8 @@ body {
   text-overflow: ellipsis;
 }
 .mini-artist {
-  font-size: 12px;
+  font-size: 13.5px;
   color: rgba(255, 255, 255, 0.78);
-  display: flex;
-  align-items: center;
-  gap: 5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1105,8 +1107,8 @@ body {
   gap: 2px;
 }
 .mini-btn {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -1116,15 +1118,15 @@ body {
   cursor: pointer;
 }
 .mini-btn:active { transform: scale(0.9); }
-.mini-btn svg { width: 21px; height: 21px; }
+.mini-btn svg { width: 24px; height: 24px; }
 .mini-btn.liked { color: var(--green); }
 
 .mini-progress-track {
   position: absolute;
-  left: 14px;
-  right: 14px;
+  left: 8px;
+  right: 8px;
   bottom: 0;
-  height: 3px;
+  height: 2px;
   background: rgba(255, 255, 255, 0.22);
   border-radius: 2px;
   overflow: hidden;
@@ -1161,7 +1163,7 @@ body {
 /* with the mini player open, keep its colours clear of the fade */
 .has-mini .bottom-nav::before {
   inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.78) 100%);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.86) 100%);
 }
 
 .nav-item {
@@ -1177,7 +1179,7 @@ body {
   cursor: pointer;
   height: 100%;
   font-family: var(--font);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 500;
   white-space: nowrap;
   transition: color 0.15s;
@@ -2448,7 +2450,7 @@ body {
     }
 
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
+    const timer = setTimeout(() => ctrl.abort(), opts.background ? 10000 : 16000);
     const onAbort = () => ctrl.abort();
     if (signal) {
       if (signal.aborted) { clearTimeout(timer); ctrl.abort(); }
@@ -2464,9 +2466,11 @@ body {
           data = await res.json();
           break;
         } catch (err) {
-          // the server drops a request now and then: a search tries once more
-          if (ctrl.signal.aborted || opts.background || attempt === 2 || !navigator.onLine) throw err;
-          await new Promise(r => setTimeout(r, 800));
+          // the server refuses a request now and then: a search tries again, and the shelves wait for it
+          if (ctrl.signal.aborted || opts.background || attempt === 4 || !navigator.onLine) throw err;
+          quietUntil = Math.max(quietUntil, Date.now() + 2500);
+          await new Promise(r => setTimeout(r, 700 * attempt));
+          if (ctrl.signal.aborted) throw err;
         }
       }
       const raw = Array.isArray(data?.data?.results) ? data.data.results : [];
@@ -3192,6 +3196,27 @@ body {
     });
   }
 
+  // Short names are drawn big and long ones small, so that they fill the width
+  const fitSize = (text, width, min, max) => Math.max(min, Math.min(max, width / (text.length * 0.56))).toFixed(1);
+
+  const RADIO_COLORS = ["#f0a3a9", "#efa3cf", "#d0a5f9", "#f2a680", "#99f6e4", "#93c5fd", "#fde047", "#a7e3a0"];
+  const radioColor = id => RADIO_COLORS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % RADIO_COLORS.length];
+
+  function stationArt(name, bg, tracks) {
+    const covers = [...new Set(tracks.map(t => t.cover))];
+    const cover = i => escHtml(covers[i] || covers[0] || FALLBACK_ART);
+    return `
+      <div class="station-art" style="background:${bg};--st-bg:${bg};">
+        <span class="station-logo"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></span>
+        <span class="station-tag">RADIO</span>
+        <img class="st-circ side left" src="${cover(1)}" alt="" />
+        <img class="st-circ center" src="${cover(0)}" alt="" />
+        <img class="st-circ side right" src="${cover(2)}" alt="" />
+        <div class="station-name-in" style="--fit:${fitSize(name, 165, 14, 27)};">${escHtml(name)}</div>
+      </div>
+    `;
+  }
+
   // Screen 1: HOME (Multi-layout Rich Scrollable Feed)
   function renderHome() {
     const filterChip = state.homeChip;
@@ -3226,8 +3251,10 @@ body {
           const art = tracks[0]?.cover || FALLBACK_ART;
           return `
             <button class="quick-card" data-qp="${q.id}">
-              <img class="quick-thumb" src="${escHtml(art)}" alt="" />
-              <span class="quick-title">${escHtml(q.title)}</span>
+              ${/ radio$/i.test(q.title)
+                ? `<span class="quick-thumb quick-radio">${stationArt(q.title.replace(/ radio$/i, ""), radioColor(q.id), tracks)}</span>`
+                : `<img class="quick-thumb" src="${escHtml(art)}" alt="" />`}
+              <span class="quick-title ${q.title.length > 16 ? "long" : ""}">${escHtml(q.title)}</span>
             </button>
           `;
         }).join("")}
@@ -3239,25 +3266,9 @@ body {
       <div class="h-shelf">
         ${stItems.map(s => {
           const tracks = state.mediaCache[s.id] || [];
-          const c1 = tracks[1]?.cover || tracks[0]?.cover || FALLBACK_ART;
-          const c2 = tracks[0]?.cover || FALLBACK_ART;
-          const c3 = tracks[2]?.cover || tracks[0]?.cover || FALLBACK_ART;
           return `
             <div class="station-wrap" data-st="${s.id}">
-              <div class="station-art" style="background:${s.bg};">
-                <div class="station-top">
-                  <span class="station-logo">
-                    <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg>
-                  </span>
-                  <span class="station-tag">RADIO</span>
-                </div>
-                <div class="station-circles">
-                  <img class="st-circ side left" src="${escHtml(c1)}" alt="" />
-                  <img class="st-circ center" src="${escHtml(c2)}" alt="" />
-                  <img class="st-circ side right" src="${escHtml(c3)}" alt="" />
-                </div>
-                <div class="station-name-in">${escHtml(s.title)}</div>
-              </div>
+              ${stationArt(s.title, s.bg, tracks)}
               <div class="station-sub">${escHtml(s.subtitle)}</div>
             </div>
           `;
@@ -3276,10 +3287,10 @@ body {
               <div class="mix-art">
                 <img src="${escHtml(cover)}" alt="" />
                 <span class="mix-badge">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="${m.accent}"><circle cx="12" cy="12" r="10"/></svg>
+                  <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg>
                 </span>
                 <div class="mix-overlay" style="--mix-accent:${m.accent};">
-                  <div class="mix-title">${escHtml(m.title)}</div>
+                  <div class="mix-title" style="--fit:${fitSize(m.title, 148, 12, 17)};">${escHtml(m.title)}</div>
                 </div>
               </div>
               <div class="station-sub">${escHtml(m.subtitle)}</div>
