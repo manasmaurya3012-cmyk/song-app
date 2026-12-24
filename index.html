@@ -697,6 +697,11 @@ body {
 .search-clear.show { display: block; }
 
 /* Browse Category 2-Col Grid */
+/* Home: the three chips share the full width */
+.chip-fill .chip { flex: 1 1 0; text-align: center; justify-content: center; }
+/* an odd last card fills its row */
+.cat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
 .cat-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2183,7 +2188,6 @@ body {
   const BROWSE_CATEGORIES = [
     { id: "cat_music", title: "Music", color: "#dc148c", queries: [{ q: "Top Hindi Hits", limit: 14 }] },
     { id: "cat_podcasts", title: "Podcasts", color: "#006450", queries: [{ q: "Hindi storytelling audio", limit: 12 }] },
-    { id: "cat_audiobooks", title: "Audiobooks", color: "#3b55c5", queries: [{ q: "Motivational audio hindi", limit: 12 }] },
     { id: "cat_live", title: "Live Events", color: "#8d2de2", queries: [{ q: "Unplugged live hindi", limit: 12 }] },
     { id: "cat_home", title: "Home of Indie", color: "#1e3264", queries: [{ q: "Anuv Jain", matchArtist: "Anuv Jain", limit: 6 }, { q: "Ritviz", matchArtist: "Ritviz", limit: 6 }] },
     { id: "cat_made", title: "Made For You", color: "#8c67ab", queries: [{ q: "Arijit Singh", matchArtist: "Arijit Singh", limit: 8 }, { q: "Jasleen Royal", matchArtist: "Jasleen Royal", limit: 6 }] },
@@ -2810,7 +2814,7 @@ body {
     viewport.innerHTML = `
       <header class="top-header">
         <button class="avatar-btn" id="avatarTap" aria-label="Profile"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></button>
-        <div class="chip-row">
+        <div class="chip-row chip-fill">
           <button class="chip ${filterChip === "all" ? "active" : ""}" data-hchip="all">All</button>
           <button class="chip ${filterChip === "music" ? "active" : ""}" data-hchip="music">Music</button>
           <button class="chip ${filterChip === "podcasts" ? "active" : ""}" data-hchip="podcasts">Podcasts</button>
