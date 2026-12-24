@@ -29,11 +29,12 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Network first, so a new version of the app shows up at once; saved copy when offline.
+// Network first, saved copy when offline. "no-cache" makes the browser ask the server every time:
+// GitHub Pages lets it reuse a page for 10 minutes, which would hide a new version of the app.
 async function networkFirst(request, cacheKey) {
   const cache = await caches.open(CACHE);
   try {
-    const res = await fetch(request);
+    const res = await fetch(request.url, { cache: "no-cache" });
     if (res.ok) await cache.put(cacheKey, res.clone());
     return res;
   } catch (err) {
