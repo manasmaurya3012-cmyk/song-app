@@ -1126,7 +1126,7 @@ body {
   padding-bottom: var(--safe-b);
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, #000000 35%);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   z-index: 50;
 }
@@ -1145,7 +1145,11 @@ body {
   font-family: var(--font);
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
   transition: color 0.15s;
+}
+@media (max-width: 350px) {
+  .nav-item { font-size: 10px; }
 }
 .nav-item.active {
   color: #ffffff;
@@ -1436,6 +1440,87 @@ body {
 }
 .btn-primary:active { transform: scale(0.98); }
 
+/* Audio Source sheet */
+.src-list { display: flex; flex-direction: column; gap: 8px; }
+.src-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: #2a2a2a;
+  color: var(--text);
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.src-row:active { background: #333333; }
+.src-row.active { border-color: var(--green); background: rgba(30, 215, 96, 0.12); }
+.src-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #3a3a3a;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.src-ico svg { width: 20px; height: 20px; }
+.src-row.active .src-ico { background: var(--green); color: #000; }
+.src-text { flex: 1; min-width: 0; }
+.src-text h4 { font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+.src-text p {
+  font-size: 12.5px;
+  color: var(--text-sub);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.src-row.active h4 { color: var(--green); }
+.src-check { width: 24px; height: 24px; flex-shrink: 0; visibility: hidden; }
+.src-row.active .src-check { visibility: visible; }
+.src-adv { margin-top: 14px; border-top: 1px solid var(--border); }
+.src-adv summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 2px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.src-adv summary::-webkit-details-marker { display: none; }
+.src-adv summary svg { width: 20px; height: 20px; transition: transform 0.2s; }
+.src-adv[open] summary svg { transform: rotate(180deg); }
+.src-adv label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.src-hint { font-size: 12.5px; color: var(--text-sub); line-height: 1.4; margin-bottom: 12px; }
+.modal-input.src-urls {
+  height: auto;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: vertical;
+  white-space: pre;
+  overflow-x: auto;
+}
+.src-reset {
+  width: 100%;
+  height: 44px;
+  margin-top: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-sub);
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.yt-link { color: #ff4e45; }
+.yt-link[hidden] { display: none; }
+
 /* Toast */
 .toast-host {
   position: absolute;
@@ -1551,7 +1636,7 @@ body {
     </button>
   </div>
 
-  <!-- Bottom Navigation Bar (4 tabs — Premium removed) -->
+  <!-- Bottom Navigation Bar (5 tabs) -->
   <nav class="bottom-nav" id="bottomNav" aria-label="Primary navigation">
     <button class="nav-item active" data-tab="home">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.5 3.247a1 1 0 0 0-1 0L4 7.577V20h4.5v-6a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v6H20V7.577l-7.5-4.33z"/></svg>
@@ -1568,6 +1653,10 @@ body {
     <button class="nav-item" id="createNavBtn" data-tab="create">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
       <span>Create</span>
+    </button>
+    <button class="nav-item" id="sourceNavBtn" data-tab="source" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.2"></circle><path d="M7.8 16.2a6 6 0 0 1 0-8.4"></path><path d="M16.2 7.8a6 6 0 0 1 0 8.4"></path><path d="M4.9 19.1a10 10 0 0 1 0-14.2"></path><path d="M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>
+      <span>Source</span>
     </button>
   </nav>
 
@@ -1653,7 +1742,13 @@ body {
 (() => {
   "use strict";
 
-  const API = "https://saavnx.vercel.app/api/search/songs";
+  // Audio sources: default servers, tried in this order
+  const DEFAULT_URLS = {
+    jiosaavn: ["https://saavnx.vercel.app", "https://saavn.sumit.co", "https://saavn.bycomsolutions.com"],
+    youtube: ["https://api.piped.private.coffee", "https://pipedapi.ducks.party"],
+    custom: []
+  };
+  const SOURCE_NAMES = { jiosaavn: "JioSaavn", youtube: "YouTube", preview: "Preview", custom: "Custom Server" };
   const STREAM_QUALITY = "320kbps";
   const BAD_VERSION_RE = /karaoke|tribute|instrumental|made famous|style of|8d audio|slowed\s*\+?\s*reverb/i;
   const FALLBACK_ART = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232e2e36'/%3E%3Cstop offset='100%25' stop-color='%23121216'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ccircle cx='100' cy='100' r='36' fill='none' stroke='%231ed760' stroke-width='6' opacity='0.5'/%3E%3Ccircle cx='100' cy='100' r='10' fill='%231ed760'/%3E%3C/svg%3E";
@@ -1669,6 +1764,101 @@ body {
       try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
     }
   };
+
+  // Active source + server lists (null list = use the defaults)
+  const savedUrls = LS.get("sc_source_urls", null) || {};
+  const sources = {
+    active: LS.get("sc_source", "jiosaavn"),
+    urls: {}
+  };
+  for (const key of Object.keys(DEFAULT_URLS)) {
+    const list = Array.isArray(savedUrls[key]) ? savedUrls[key].map(normBase).filter(Boolean) : [];
+    sources.urls[key] = list.length ? list : DEFAULT_URLS[key].slice();
+  }
+  if (!Object.hasOwn(SOURCE_NAMES, sources.active) || (sources.active === "custom" && !sources.urls.custom.length)) {
+    sources.active = "jiosaavn";
+  }
+
+  // "saavn.example.com/" -> "https://saavn.example.com"; "" when it can't be used from an https page
+  function normBase(u) {
+    let str = String(u || "").trim();
+    if (!str) return "";
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(str)) str = "https://" + str;
+    try {
+      const url = new URL(str);
+      const isLocal = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+      if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal)) return "";
+      return (url.origin + url.pathname).replace(/\/+$/, "").replace(/(\/api)?\/search(\/songs)?$/, "");
+    } catch { return ""; }
+  }
+
+  // fetch + JSON with a timeout. A caller's abort rejects with AbortError, a timeout with a plain Error.
+  async function fetchJson(url, ms, signal) {
+    const ctrl = new AbortController();
+    const onAbort = () => ctrl.abort();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, ms);
+    if (signal) {
+      if (signal.aborted) ctrl.abort();
+      else signal.addEventListener("abort", onAbort, { once: true });
+    }
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return await res.json();
+    } catch (err) {
+      if (timedOut) throw new Error("Timeout");
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  // For APIs without CORS (Deezer)
+  let jsonpCount = 0;
+  function fetchJsonp(url, ms, signal) {
+    return new Promise((resolve, reject) => {
+      const name = "__scJsonp" + (++jsonpCount);
+      const script = document.createElement("script");
+      const finish = (fn, val) => {
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener("abort", onAbort);
+        script.remove();
+        window[name] = () => {}; // a late reply must not throw
+        fn(val);
+      };
+      const onAbort = () => finish(reject, new DOMException("Aborted", "AbortError"));
+      const timer = setTimeout(() => finish(reject, new Error("Timeout")), ms);
+      if (signal && signal.aborted) { onAbort(); return; }
+      if (signal) signal.addEventListener("abort", onAbort, { once: true });
+      window[name] = (data) => finish(resolve, data);
+      script.onerror = () => finish(reject, new Error("Network error"));
+      script.src = url + (url.includes("?") ? "&" : "?") + "callback=" + name;
+      document.head.appendChild(script);
+    });
+  }
+
+  // Failover: run fn on each server until one works. A server that failed goes to the back for a minute.
+  const badUntil = new Map();
+  async function tryServers(bases, signal, fn) {
+    const now = Date.now();
+    const isBad = b => (badUntil.get(b) || 0) > now;
+    const ordered = [...bases.filter(b => !isBad(b)), ...bases.filter(isBad)];
+    let lastErr = new Error("No server set");
+    for (const base of ordered) {
+      try {
+        const out = await fn(base);
+        badUntil.delete(base);
+        return out;
+      } catch (err) {
+        if (signal && signal.aborted) throw err;
+        badUntil.set(base, Date.now() + 60000);
+        lastErr = err;
+      }
+    }
+    throw lastErr;
+  }
 
   function decodeEntities(str) {
     if (!str) return "";
@@ -2169,55 +2359,206 @@ body {
     const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "");
     if (apiCache.has(cacheKey)) return apiCache.get(cacheKey);
 
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 10000);
-    const onAbort = () => ctrl.abort();
-    if (signal) {
-      if (signal.aborted) { clearTimeout(timer); ctrl.abort(); }
-      else signal.addEventListener("abort", onAbort, { once: true });
-    }
-    try {
-      const fetchLimit = (opts.matchArtist || opts.matchTitle) ? Math.max(limit * 2, 12) : limit;
-      const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit, { signal: ctrl.signal });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      const raw = Array.isArray(data?.data?.results) ? data.data.results : [];
-      const seen = new Set();
-      const mapped = [];
-      const wantArt = opts.matchArtist ? normText(opts.matchArtist) : "";
-      const wantTitle = opts.matchTitle ? normText(opts.matchTitle) : "";
+    const fetchLimit = (opts.matchArtist || opts.matchTitle) ? Math.max(limit * 2, 12) : limit;
+    const raw = await tryServers(sources.urls.jiosaavn, signal, async (base) => {
+      const data = await fetchJson(base + "/api/search/songs?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit, 8000, signal);
+      if (!Array.isArray(data?.data?.results)) throw new Error("Bad response");
+      return data.data.results;
+    });
+    const seen = new Set();
+    const mapped = [];
+    const wantArt = opts.matchArtist ? normText(opts.matchArtist) : "";
+    const wantTitle = opts.matchTitle ? normText(opts.matchTitle) : "";
 
+    for (const item of raw) {
+      const t = mapSaavnSong(item);
+      if (!t) continue;
+      if ((wantArt || wantTitle) && BAD_VERSION_RE.test(t.title)) continue;
+      if (wantArt && !normText(t.artist).includes(wantArt)) continue;
+      if (wantTitle && !normText(t.title).includes(wantTitle)) continue;
+      const k = normText(t.title) + "::" + normText(t.artist);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      mapped.push(t);
+      if (mapped.length >= limit) break;
+    }
+
+    if (!mapped.length && raw.length) {
       for (const item of raw) {
         const t = mapSaavnSong(item);
-        if (!t) continue;
-        if ((wantArt || wantTitle) && BAD_VERSION_RE.test(t.title)) continue;
-        if (wantArt && !normText(t.artist).includes(wantArt)) continue;
-        if (wantTitle && !normText(t.title).includes(wantTitle)) continue;
+        if (!t || BAD_VERSION_RE.test(t.title)) continue;
         const k = normText(t.title) + "::" + normText(t.artist);
         if (seen.has(k)) continue;
         seen.add(k);
         mapped.push(t);
         if (mapped.length >= limit) break;
       }
+    }
 
-      if (!mapped.length && raw.length) {
-        for (const item of raw) {
-          const t = mapSaavnSong(item);
-          if (!t || BAD_VERSION_RE.test(t.title)) continue;
-          const k = normText(t.title) + "::" + normText(t.artist);
-          if (seen.has(k)) continue;
-          seen.add(k);
-          mapped.push(t);
-          if (mapped.length >= limit) break;
+    apiCache.set(cacheKey, mapped);
+    return mapped;
+  }
+
+  // ---- YouTube (Piped) ----
+  function mapPipedItem(item) {
+    const id = (String(item?.url || "").match(/[?&]v=([\w-]{11})(?:&|$)/) || [])[1];
+    if (!id) return null;
+    return {
+      id: "yt_" + id,
+      ytId: id,
+      title: item.title || "Untitled",
+      artist: String(item.uploaderName || "YouTube").replace(/ - Topic$/, ""),
+      album: "",
+      dur: Number(item.duration) || 0,
+      cover: safeUrl(item.thumbnail) || "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg",
+      src: "", // stream links expire, so they are looked up when the song is played
+      fallbackSrc: ""
+    };
+  }
+
+  function searchYouTube(q, limit, signal) {
+    return tryServers(sources.urls.youtube, signal, async (base) => {
+      // "videos", not "music_songs": the servers often answer the music filter with an error
+      const data = await fetchJson(base + "/search?filter=videos&q=" + encodeURIComponent(q), 10000, signal);
+      if (!Array.isArray(data?.items)) throw new Error("Bad response");
+      // duration -1 = live stream
+      return data.items.filter(i => i?.duration > 0).map(mapPipedItem).filter(Boolean).slice(0, limit);
+    });
+  }
+
+  // Stream link from the first Piped server not yet in `tried`
+  async function resolveYouTube(ytId, tried) {
+    for (const base of sources.urls.youtube) {
+      if (tried.has(base)) continue;
+      tried.add(base);
+      try {
+        const data = await fetchJson(base + "/streams/" + ytId, 12000);
+        const usable = (list) => (Array.isArray(list) ? list : [])
+          .filter(x => x && safeUrl(x.url) && (!x.mimeType || audio.canPlayType(x.mimeType)));
+        const best = usable(data?.audioStreams)
+          .sort((x, y) => (/mp4/.test(y.mimeType) - /mp4/.test(x.mimeType)) || ((y.bitrate || 0) - (x.bitrate || 0)))[0]
+          // no audio-only stream: a small video file with sound plays in <audio> too
+          || usable(data?.videoStreams)
+            .filter(x => x.videoOnly === false && x.mimeType === "video/mp4" && /^\d+p/.test(x.quality))
+            .sort((x, y) => parseInt(x.quality, 10) - parseInt(y.quality, 10))[0];
+        if (best) return safeUrl(best.url);
+      } catch {}
+    }
+    throw new Error("No stream");
+  }
+
+  // ---- Preview (iTunes + Deezer, 30s) ----
+  async function searchITunes(q, limit, signal) {
+    const url = "https://itunes.apple.com/search?media=music&entity=song&country=IN&limit=" + limit + "&term=" + encodeURIComponent(q);
+    let data;
+    try {
+      data = await fetchJson(url, 8000, signal);
+    } catch (err) {
+      if (signal && signal.aborted) throw err;
+      data = await fetchJsonp(url, 8000, signal);
+    }
+    return (Array.isArray(data?.results) ? data.results : []).filter(r => safeUrl(r?.previewUrl)).map(r => ({
+      id: "it_" + r.trackId,
+      title: r.trackName || "Untitled",
+      artist: r.artistName || "Unknown Artist",
+      album: r.collectionName || "",
+      dur: 30,
+      cover: safeUrl(r.artworkUrl100).replace("100x100", "500x500") || FALLBACK_ART,
+      src: safeUrl(r.previewUrl),
+      fallbackSrc: ""
+    }));
+  }
+
+  async function searchDeezer(q, limit, signal) {
+    const data = await fetchJsonp("https://api.deezer.com/search?output=jsonp&limit=" + limit + "&q=" + encodeURIComponent(q), 8000, signal);
+    if (!Array.isArray(data?.data)) throw new Error("Bad response");
+    return data.data.filter(r => safeUrl(r?.preview)).map(r => ({
+      id: "dz_" + r.id,
+      dzId: Number(r.id) || 0,
+      title: r.title || "Untitled",
+      artist: r.artist?.name || "Unknown Artist",
+      album: r.album?.title || "",
+      dur: 30,
+      cover: safeUrl(r.album?.cover_big || r.album?.cover_medium) || FALLBACK_ART,
+      src: safeUrl(r.preview),
+      fallbackSrc: ""
+    }));
+  }
+
+  async function searchPreview(q, limit, signal) {
+    const done = await Promise.allSettled([searchITunes(q, limit, signal), searchDeezer(q, limit, signal)]);
+    if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
+    if (done.every(d => d.status === "rejected")) throw done[0].reason;
+    const seen = new Set();
+    return done.flatMap(d => d.value || []).filter(t => {
+      const k = normText(t.title) + "::" + normText(t.artist);
+      // titles in Hindi etc. normalise to nothing: never treat those as duplicates
+      if (!normText(t.title)) return true;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).slice(0, limit);
+  }
+
+  // ---- Custom server (JioSaavn-style API, or a plain list with title/artist/src) ----
+  function mapCustomItem(raw, base) {
+    const saavn = mapSaavnSong(raw);
+    if (saavn) return { ...saavn, id: "cs_" + saavn.id };
+    const link = [raw?.src, raw?.streamUrl, raw?.stream_url, raw?.audioUrl]
+      .concat(/\.(mp3|m4a|aac|ogg|opus|flac|wav)(\?|$)/i.test(raw?.url) ? raw.url : [])
+      .find(u => u && typeof u === "string");
+    if (!link) return null;
+    const abs = (u) => {
+      try {
+        const url = new URL(u, base + "/");
+        return /^https?:$/.test(url.protocol) ? url.href : "";
+      } catch { return ""; }
+    };
+    const src = abs(link);
+    if (!src) return null;
+    const art = [raw.cover, raw.thumbnail, raw.image].find(u => u && typeof u === "string");
+    return {
+      id: "cs_" + (raw.id || src),
+      title: decodeEntities(raw.title || raw.name || "Untitled"),
+      artist: decodeEntities(typeof raw.artist === "string" ? raw.artist : raw.artist?.name) || "Unknown Artist",
+      album: "",
+      dur: Number(raw.duration) || 0,
+      cover: (art && abs(art)) || FALLBACK_ART,
+      src,
+      fallbackSrc: ""
+    };
+  }
+
+  function searchCustom(q, limit, signal) {
+    return tryServers(sources.urls.custom, signal, async (base) => {
+      let lastErr;
+      for (const path of ["/api/search/songs", "/search/songs", "/search"]) {
+        try {
+          const qs = encodeURIComponent(q);
+          const data = await fetchJson(base + path + "?query=" + qs + "&q=" + qs + "&limit=" + limit, 8000, signal);
+          const list = [data?.data?.results, data?.results, data?.data, data].find(Array.isArray);
+          if (!list) throw new Error("Bad response");
+          return list.map(r => mapCustomItem(r, base)).filter(Boolean).slice(0, limit);
+        } catch (err) {
+          // only a "not found" is worth another path on the same server
+          if ((signal && signal.aborted) || err.message !== "HTTP 404") throw err;
+          lastErr = err;
         }
       }
+      throw lastErr;
+    });
+  }
 
-      apiCache.set(cacheKey, mapped);
-      return mapped;
-    } finally {
-      clearTimeout(timer);
-      if (signal) signal.removeEventListener("abort", onAbort);
-    }
+  // Search with the source picked in the Source tab
+  async function searchActiveSource(q, limit, signal) {
+    const src = sources.active;
+    if (src === "jiosaavn") return fetchSongs(q, limit, signal);
+    const cacheKey = src + "::" + q.trim().toLowerCase() + "::" + limit;
+    if (apiCache.has(cacheKey)) return apiCache.get(cacheKey);
+    const search = { youtube: searchYouTube, preview: searchPreview, custom: searchCustom }[src];
+    const tracks = await search(q.trim(), limit, signal);
+    apiCache.set(cacheKey, tracks);
+    return tracks;
   }
 
   async function fetchCollectionQueries(querySpecs) {
@@ -2346,7 +2687,7 @@ body {
   }
 
   function playTrack(track, queueList = null, contextName = null, tint = null) {
-    if (!track || !track.src) {
+    if (!track || (!track.src && !track.ytId)) {
       toast("Audio stream unavailable");
       return;
     }
@@ -2369,14 +2710,67 @@ body {
     if (tint) state.tintColor = tint;
     state.triedFallback = false;
 
-    audio.src = track.src;
-    state.isPlaying = true;
+    playSeq++;
+    ytLoading = false;
+    if (track.ytId) {
+      clearAudio();
+    } else {
+      audio.src = track.src;
+      state.isPlaying = true;
+    }
     updateMediaSession(track);
     updatePlayerUI();
     const prevScroll = viewport.scrollTop;
     renderView();
     viewport.scrollTop = prevScroll;
 
+    if (track.ytId) {
+      ytTried = new Set();
+      startYouTube(track);
+    } else {
+      startAudio();
+    }
+  }
+
+  let playSeq = 0; // changes with every song, so a late stream lookup can't replace a newer song
+  let ytLoading = false;
+  let ytTried = new Set();
+  const ytFailed = new Set();
+
+  function clearAudio() {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+    state.isPlaying = false;
+  }
+
+  function setYtFailed(ytId, failed) {
+    if (failed) ytFailed.add(ytId);
+    else ytFailed.delete(ytId);
+    document.querySelectorAll(`[data-yt-link="${ytId}"]`).forEach(a => { a.hidden = !failed; });
+  }
+
+  async function startYouTube(track) {
+    const seq = playSeq;
+    ytLoading = true;
+    if (!ytTried.size) toast("Loading from YouTube…");
+    try {
+      const url = await resolveYouTube(track.ytId, ytTried);
+      if (seq !== playSeq) return;
+      ytLoading = false;
+      audio.src = url;
+      startAudio();
+    } catch {
+      if (seq !== playSeq) return;
+      ytLoading = false;
+      clearAudio();
+      setYtFailed(track.ytId, true);
+      updatePlayerUI();
+      toast("Stream not available. Use the YouTube button on the song.");
+    }
+  }
+
+  function startAudio() {
     const p = audio.play();
     if (p && typeof p.then === "function") {
       p.then(() => {
@@ -2394,6 +2788,10 @@ body {
 
   function togglePlayPause() {
     if (!state.currentTrack) return;
+    if (state.currentTrack.ytId && !audio.getAttribute("src")) {
+      if (!ytLoading) playTrack(state.currentTrack);
+      return;
+    }
     if (!audio.src && state.currentTrack.src) {
       audio.src = state.currentTrack.src;
     }
@@ -2480,9 +2878,42 @@ body {
   audio.addEventListener("ended", () => { state.isPlaying = false; updatePlayerUI(); playNext(false); });
   audio.addEventListener("pause", () => { state.isPlaying = false; updatePlayerUI(); });
   audio.addEventListener("play", () => { state.isPlaying = true; updatePlayerUI(); });
-  audio.addEventListener("playing", () => { state.isPlaying = true; updatePlayerUI(); });
+  audio.addEventListener("playing", () => {
+    state.isPlaying = true;
+    if (state.currentTrack?.ytId) setYtFailed(state.currentTrack.ytId, false);
+    updatePlayerUI();
+  });
 
   audio.addEventListener("error", () => {
+    if (state.currentTrack?.ytId) {
+      // try the next Piped server; when none is left the row shows its YouTube link
+      if (!ytLoading) startYouTube(state.currentTrack);
+      return;
+    }
+    if (state.currentTrack?.dzId && !state.triedFallback) {
+      refreshDeezer(state.currentTrack);
+      return;
+    }
+    handleAudioError();
+  });
+
+  // Deezer preview links expire (e.g. in Liked Songs): ask for a new one once
+  async function refreshDeezer(track) {
+    const seq = playSeq;
+    state.triedFallback = true;
+    try {
+      const data = await fetchJsonp("https://api.deezer.com/track/" + track.dzId + "?output=jsonp", 8000);
+      if (seq !== playSeq) return;
+      if (!safeUrl(data?.preview)) throw new Error("No preview");
+      track.src = safeUrl(data.preview);
+      audio.src = track.src;
+      startAudio();
+    } catch {
+      if (seq === playSeq) handleAudioError();
+    }
+  }
+
+  function handleAudioError() {
     if (state.currentTrack && !state.triedFallback && state.currentTrack.fallbackSrc) {
       state.triedFallback = true;
       audio.src = state.currentTrack.fallbackSrc;
@@ -2494,7 +2925,7 @@ body {
     if (state.queue.length > 1) {
       playNext(true);
     }
-  });
+  }
 
   function updatePlayerUI() {
     const t = state.currentTrack;
@@ -2595,6 +3026,10 @@ body {
             <div class="track-artist">${escHtml(t.artist)}${t.dur ? " • " + fmtTime(t.dur) : ""}</div>
           </div>
           <div class="track-actions">
+            ${t.ytId ? `
+            <a class="icon-btn yt-link" data-yt-link="${escHtml(t.ytId)}" href="https://www.youtube.com/watch?v=${encodeURIComponent(t.ytId)}" target="_blank" rel="noopener" aria-label="Open in YouTube" ${ytFailed.has(t.ytId) ? "" : "hidden"}>
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.76-1.77C18.28 5 12 5 12 5s-6.28 0-7.84.43A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.76 1.77C5.72 19 12 19 12 19s6.28 0 7.84-.43a2.5 2.5 0 0 0 1.76-1.77A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>
+            </a>` : ""}
             <button class="icon-btn" data-like-idx="${idx}" aria-label="Like">
               <svg viewBox="0 0 24 24" fill="none" stroke="${liked ? "#1ed760" : "#a7a7a7"}" stroke-width="2">
                 ${liked
@@ -2615,7 +3050,7 @@ body {
   function wireTrackRows(container, tracks, contextName, tint) {
     container.querySelectorAll("[data-play-idx]").forEach(row => {
       row.addEventListener("click", (e) => {
-        if (e.target.closest("button")) return;
+        if (e.target.closest("button, a")) return;
         const idx = Number(row.dataset.playIdx);
         playTrack(tracks[idx], tracks, contextName, tint);
       });
@@ -2999,14 +3434,14 @@ body {
     state.searchError = "";
     renderSearchBody();
     try {
-      const tracks = await fetchSongs(q, 20, searchAbort.signal);
+      const tracks = await searchActiveSource(q, 20, searchAbort.signal);
       state.searchResults = tracks;
       state.searchLoading = false;
       renderSearchBody();
     } catch (err) {
       if (err && err.name === "AbortError") return;
       state.searchLoading = false;
-      state.searchError = "Could not load search results. Check connection.";
+      state.searchError = "Could not load results from " + SOURCE_NAMES[sources.active] + ". Check connection or try another Source.";
       renderSearchBody();
     }
   }
@@ -3591,6 +4026,131 @@ body {
     });
   }
 
+  const SOURCE_ICONS = {
+    jiosaavn: '<path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle>',
+    youtube: '<rect x="2.5" y="5" width="19" height="14" rx="4"></rect><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"></path>',
+    preview: '<circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.2 14"></polyline>',
+    custom: '<rect x="3" y="4" width="18" height="7" rx="2"></rect><rect x="3" y="13" width="18" height="7" rx="2"></rect><line x1="7" y1="7.5" x2="7.01" y2="7.5"></line><line x1="7" y1="16.5" x2="7.01" y2="16.5"></line>',
+    local: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>'
+  };
+
+  function openSourceModal() {
+    const count = (key, word) => sources.urls[key].length + " " + word + (sources.urls[key].length > 1 ? "s" : "");
+    const host = sources.urls.custom[0] ? sources.urls.custom[0].replace(/^https?:\/\//, "") : "";
+    const rows = [
+      ["jiosaavn", "JioSaavn", "Default • Full songs • " + count("jiosaavn", "mirror")],
+      ["youtube", "YouTube (Piped)", "Search YouTube • " + count("youtube", "server")],
+      ["preview", "Preview", "iTunes + Deezer • 30 second clips"],
+      ["custom", "Custom Server URL", host || "Tap to add your own server"],
+      ["local", "Local Audio Files", "Pick MP3 / M4A from your phone"]
+    ];
+    const urlBox = (key, label, n) => `
+      <label for="srcUrls_${key}">${label}</label>
+      <textarea id="srcUrls_${key}" class="modal-input src-urls" rows="${n}" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://">${escHtml(sources.urls[key].join("\n"))}</textarea>`;
+
+    openModal(`
+      <div class="modal-head">
+        <h3>Audio Source</h3>
+        <button class="icon-btn" id="mClose" aria-label="Close">✕</button>
+      </div>
+      <div class="src-list">
+        ${rows.map(([key, title, sub]) => `
+          <button class="src-row" data-src="${key}">
+            <div class="src-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${SOURCE_ICONS[key]}</svg></div>
+            <div class="src-text"><h4>${title}</h4><p>${escHtml(sub)}</p></div>
+            <svg class="src-check" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1ed760"></circle><polyline points="7.8 12.3 10.8 15.2 16.4 9.2" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+          </button>
+        `).join("")}
+      </div>
+      <details class="src-adv" id="srcAdv">
+        <summary>Advanced URLs<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg></summary>
+        <p class="src-hint">One https:// address per line. The first is tried first, the rest are backups.</p>
+        ${urlBox("jiosaavn", "JioSaavn mirrors", 3)}
+        ${urlBox("youtube", "Piped instances", 2)}
+        ${urlBox("custom", "Custom Server URL", 1)}
+        <button class="btn-primary" id="srcSave">Save URLs</button>
+        <button class="src-reset" id="srcReset">Reset to default</button>
+      </details>
+    `);
+
+    const adv = document.getElementById("srcAdv");
+    const customBox = document.getElementById("srcUrls_custom");
+    let wantCustom = false; // Custom was tapped before it had a URL: select it once one is saved
+
+    const markActive = () => modalCard.querySelectorAll("[data-src]").forEach(b => {
+      const on = b.dataset.src === sources.active;
+      b.classList.toggle("active", on);
+      if (b.dataset.src !== "local") b.setAttribute("aria-pressed", String(on));
+    });
+    markActive();
+
+    document.getElementById("mClose").addEventListener("click", closeModal);
+    modalCard.querySelectorAll("[data-src]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.src;
+        if (key === "local") {
+          closeModal();
+          document.getElementById("localFileInput").click();
+          return;
+        }
+        wantCustom = key === "custom" && !sources.urls.custom.length;
+        if (wantCustom) {
+          adv.open = true;
+          customBox.focus();
+          customBox.scrollIntoView({ block: "center" });
+          toast("Enter your server URL, then Save");
+          return;
+        }
+        setActiveSource(key);
+        markActive();
+        toast("Source: " + SOURCE_NAMES[key]);
+      });
+    });
+
+    document.getElementById("srcSave").addEventListener("click", () => {
+      const next = {};
+      for (const key of Object.keys(DEFAULT_URLS)) {
+        const lines = document.getElementById("srcUrls_" + key).value.split(/[\s,]+/).filter(Boolean);
+        const bad = lines.find(l => !normBase(l));
+        if (bad) {
+          toast("Not a valid https:// URL: " + bad.slice(0, 40));
+          return;
+        }
+        next[key] = [...new Set(lines.map(normBase))];
+      }
+      saveSourceUrls(next);
+      if (wantCustom && sources.urls.custom.length) setActiveSource("custom");
+      openSourceModal();
+      toast("Source URLs saved");
+    });
+    document.getElementById("srcReset").addEventListener("click", () => {
+      saveSourceUrls({});
+      openSourceModal();
+      toast("Default URLs restored");
+    });
+  }
+
+  function saveSourceUrls(next) {
+    const stored = {};
+    for (const key of Object.keys(DEFAULT_URLS)) {
+      const list = next[key] || [];
+      sources.urls[key] = list.length ? list : DEFAULT_URLS[key].slice();
+      // unchanged lists are not stored, so they follow the defaults of later app versions
+      if (sources.urls[key].join() !== DEFAULT_URLS[key].join()) stored[key] = list;
+    }
+    LS.set("sc_source_urls", stored);
+    badUntil.clear();
+    apiCache.clear();
+    setActiveSource(sources.active === "custom" && !sources.urls.custom.length ? "jiosaavn" : sources.active);
+  }
+
+  function setActiveSource(key) {
+    sources.active = key;
+    LS.set("sc_source", key);
+    clearTimeout(searchTimer);
+    if (state.searchQuery.trim()) triggerSearch(state.searchQuery);
+  }
+
   function openQueueModal() {
     openModal(`
       <div class="modal-head">
@@ -3628,6 +4188,9 @@ body {
       const t = btn.dataset.tab;
       if (t === "create") {
         setCreateSheet(!state.createOpen);
+      } else if (t === "source") {
+        setCreateSheet(false);
+        openSourceModal();
       } else {
         switchTab(t);
       }
