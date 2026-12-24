@@ -32,7 +32,8 @@
   --text: #ffffff;
   --text-sub: #a7a7a7;
   --text-muted: #727272;
-  --mini-bg: #5d141a;
+  --mini-bg: #1f3d2b; /* dark and bright shade of the current cover, set by applyTint() */
+  --tint-hi: #2f6344;
   --border: rgba(255, 255, 255, 0.08);
   --nav-h: 64px;
   --mini-h: 58px;
@@ -225,7 +226,7 @@ body {
   display: flex;
   align-items: center;
   background: var(--surface-2);
-  border-radius: 5px;
+  border-radius: 10px;
   overflow: hidden;
   height: 54px;
   cursor: pointer;
@@ -280,7 +281,7 @@ body {
   position: relative;
   width: 158px;
   height: 158px;
-  border-radius: 8px;
+  border-radius: 14px;
   overflow: hidden;
   padding: 10px;
   display: flex;
@@ -296,15 +297,12 @@ body {
 }
 
 .station-logo {
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   background: #000;
-  color: #fff;
-  display: grid;
-  place-items: center;
+  overflow: hidden;
 }
-.station-logo svg { width: 12px; height: 12px; }
 
 .station-tag {
   font-size: 10px;
@@ -378,7 +376,7 @@ body {
   position: relative;
   width: 158px;
   height: 158px;
-  border-radius: 6px;
+  border-radius: 14px;
   overflow: hidden;
   background: #222;
 }
@@ -402,15 +400,28 @@ body {
 .mix-overlay {
   position: absolute;
   inset: auto 0 0 0;
-  padding: 24px 10px 10px;
-  background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.82) 100%);
-  border-bottom: 5px solid var(--mix-accent, #1ed760);
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 38px;
+}
+/* small block + band in the colour of the mix */
+.mix-overlay::before {
+  content: "";
+  width: 7px;
+  flex-shrink: 0;
+  background: var(--mix-accent, #1ed760);
 }
 .mix-title {
-  font-size: 15px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 7px;
+  line-height: 38px;
+  font-size: 13.5px;
   font-weight: 800;
-  color: #fff;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.6);
+  letter-spacing: -0.02em;
+  color: #0b0b0b;
+  background: var(--mix-accent, #1ed760);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1028,8 +1039,9 @@ body {
   right: 8px;
   bottom: calc(var(--nav-h) + var(--safe-b) + 4px);
   height: var(--mini-h);
-  background: var(--mini-bg);
-  border-radius: 8px;
+  background: linear-gradient(105deg, #0b0b0b 0%, var(--mini-bg) 55%, var(--tint-hi) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
   display: flex;
   align-items: center;
   padding: 0 10px 0 8px;
@@ -1038,17 +1050,29 @@ body {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
   overflow: hidden;
   cursor: pointer;
-  transition: background 0.3s ease;
 }
 .mini-player.hidden { display: none; }
 
 .mini-thumb {
   width: 42px;
   height: 42px;
-  border-radius: 5px;
+  border-radius: 10px;
   object-fit: cover;
   background: #222;
-  flex-shrink: 0;
+  display: block;
+}
+.mini-art { position: relative; flex-shrink: 0; }
+.art-badge {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #000;
+  border: 1.5px solid #000;
+  overflow: hidden;
+  pointer-events: none;
 }
 .mini-info {
   flex: 1;
@@ -1073,18 +1097,6 @@ body {
   text-overflow: ellipsis;
   margin-top: 1px;
 }
-.sparkle-badge {
-  display: inline-grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: var(--green);
-  color: #000;
-  font-size: 9px;
-  font-weight: 900;
-  flex-shrink: 0;
-}
 .mini-controls {
   display: flex;
   align-items: center;
@@ -1107,10 +1119,10 @@ body {
 
 .mini-progress-track {
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 14px;
+  right: 14px;
   bottom: 0;
-  height: 2.5px;
+  height: 3px;
   background: rgba(255, 255, 255, 0.22);
   border-radius: 2px;
   overflow: hidden;
@@ -1130,11 +1142,24 @@ body {
   bottom: 0;
   height: calc(var(--nav-h) + var(--safe-b));
   padding-bottom: var(--safe-b);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.84) 0%, #000000 35%);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   z-index: 50;
+}
+
+.bottom-nav::before {
+  content: "";
+  position: absolute;
+  inset: -34px 0 0;
+  z-index: -1;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.86) 38%, #000 80%);
+  pointer-events: none;
+}
+/* with the mini player open, keep its colours clear of the fade */
+.has-mini .bottom-nav::before {
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.86) 0%, #000 60%);
 }
 
 .nav-item {
@@ -1161,7 +1186,7 @@ body {
   color: #ffffff;
   font-weight: 600;
 }
-.nav-item svg { width: 23px; height: 23px; }
+.nav-item svg { width: 26px; height: 26px; }
 
 .create-close-circle {
   width: 40px;
@@ -1250,7 +1275,9 @@ body {
   position: absolute;
   inset: 0;
   z-index: 60;
-  background: linear-gradient(180deg, var(--mini-bg) 0%, #121212 58%, #000000 100%);
+  background:
+    radial-gradient(120% 60% at 85% 100%, var(--tint-hi) 0%, transparent 75%),
+    linear-gradient(165deg, #000 0%, #0a0a0a 28%, var(--mini-bg) 100%);
   display: flex;
   flex-direction: column;
   padding: 14px 20px calc(22px + var(--safe-b));
@@ -1291,7 +1318,7 @@ body {
   max-width: 340px;
   aspect-ratio: 1 / 1;
   margin: 4px auto 22px;
-  border-radius: 10px;
+  border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
   background: #222;
@@ -1327,7 +1354,7 @@ body {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
+  height: 6px;
   border-radius: 99px;
   background: linear-gradient(to right, #fff var(--p, 0%), rgba(255,255,255,0.22) var(--p, 0%));
   outline: none;
@@ -1335,8 +1362,8 @@ body {
 }
 .np-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
   background: #fff;
 }
@@ -1380,6 +1407,7 @@ body {
 }
 .np-ctrl-btn.active { color: var(--green); }
 .np-ctrl-btn svg { width: 24px; height: 24px; }
+#npPrevBtn svg, #npNextBtn svg { width: 34px; height: 34px; }
 
 .np-bottom-bar {
   display: flex;
@@ -1501,11 +1529,13 @@ body {
 
   <!-- Floating Mini Player (hidden when no song is active) -->
   <div class="mini-player hidden" id="miniPlayer">
-    <img class="mini-thumb" id="miniThumb" alt="" src="" />
+    <div class="mini-art">
+      <img class="mini-thumb" id="miniThumb" alt="" src="" />
+      <span class="art-badge"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></span>
+    </div>
     <div class="mini-info" id="miniInfoTap">
       <div class="mini-title" id="miniTitle"></div>
       <div class="mini-artist">
-        <span class="sparkle-badge">✦</span>
         <span id="miniArtist"></span>
       </div>
     </div>
@@ -2242,7 +2272,7 @@ body {
     shuffle: false,
     repeat: "off",
     triedFallback: false,
-    tintColor: "#5d141a",
+    tintColor: "#1f3d2b",
   };
 
   const apiCache = new Map();
@@ -2606,21 +2636,124 @@ body {
     playTrack(state.queue[prevIdx], state.queue);
   }
 
+  // ---- Player colour, taken from the song's cover ----
+  const tintCache = new Map();
+  let tintCover = "";
+
+  function applyTint(cover) {
+    if (cover === tintCover) return;
+    tintCover = cover;
+    if (!tintCache.has(cover)) tintCache.set(cover, coverTint(cover).catch(() => null));
+    tintCache.get(cover).then(tint => {
+      if (cover !== tintCover) return; // another song started meanwhile
+      const [h, s] = tint || [145, 32];
+      const root = document.documentElement.style;
+      root.setProperty("--mini-bg", `hsl(${h} ${s}% 20%)`);
+      root.setProperty("--tint-hi", `hsl(${h} ${s}% 34%)`);
+    });
+  }
+
+  // Strongest hue of the picture -> [hue, saturation %]
+  async function coverTint(cover) {
+    if (!/^https:/.test(cover)) return null;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.src = cover.replace(/\b(500x500|150x150)(?=\.\w+$)/, "50x50"); // a tiny copy is enough
+    await img.decode();
+    const n = 24;
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = n;
+    const ctx = cv.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, n, n);
+    const px = ctx.getImageData(0, 0, n, n).data;
+    const bins = Array.from({ length: 18 }, () => ({ w: 0, s: 0, x: 0, y: 0 }));
+    for (let i = 0; i < px.length; i += 4) {
+      const [r, g, b] = [px[i] / 255, px[i + 1] / 255, px[i + 2] / 255];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      const l = (max + min) / 2;
+      const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+      if (sat < 0.12 || l < 0.08 || l > 0.94) continue;
+      const hue = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+      const bin = bins[Math.floor(hue / 20) % 18];
+      const w = d; // colourful pixels count more than grey ones
+      bin.w += w;
+      bin.s += sat * w;
+      bin.x += Math.cos(hue * Math.PI / 180) * w;
+      bin.y += Math.sin(hue * Math.PI / 180) * w;
+    }
+    const top = bins.reduce((a, b) => (b.w > a.w ? b : a));
+    if (top.w < n * n * 0.01) return [220, 6]; // black-and-white cover
+    const hue = Math.round((Math.atan2(top.y, top.x) * 180 / Math.PI + 360) % 360);
+    return [hue, Math.round(Math.min(58, Math.max(28, top.s / top.w * 100)))];
+  }
+
+  // ---- Player in the notification shade / lock screen ----
+  function seekTo(sec) {
+    const dur = audio.duration;
+    if (!Number.isFinite(dur) || !Number.isFinite(sec)) return;
+    audio.currentTime = Math.min(Math.max(0, sec), dur);
+    updatePosition();
+  }
+
+  // Android draws the seek bar and both times from this
+  function updatePosition() {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+    try {
+      const dur = audio.duration;
+      if (Number.isFinite(dur) && dur > 0) {
+        navigator.mediaSession.setPositionState({
+          duration: dur,
+          position: Math.min(audio.currentTime || 0, dur),
+          playbackRate: audio.playbackRate || 1
+        });
+      } else {
+        navigator.mediaSession.setPositionState(); // next song still loading: clear the old bar
+      }
+    } catch {}
+  }
+
+  function setPlaybackState(value) {
+    if ("mediaSession" in navigator) navigator.mediaSession.playbackState = value;
+  }
+
   function updateMediaSession(track) {
     if (!("mediaSession" in navigator) || !track) return;
+    const art = /^https:/.test(track.cover || "") ? track.cover : new URL("icons/icon-512.png", location.href).href;
+    const sized = /\b500x500(?=\.\w+$)/;
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title,
         artist: track.artist,
         album: track.album || "Soundcast",
-        artwork: track.cover ? [{ src: track.cover, sizes: "500x500", type: "image/jpeg" }] : []
+        artwork: [
+          ...(sized.test(art) ? [{ src: art.replace(sized, "150x150"), sizes: "150x150" }] : []),
+          { src: art, sizes: "500x500" }
+        ]
       });
-      navigator.mediaSession.setActionHandler("play", togglePlayPause);
-      navigator.mediaSession.setActionHandler("pause", togglePlayPause);
-      navigator.mediaSession.setActionHandler("previoustrack", playPrev);
-      navigator.mediaSession.setActionHandler("nexttrack", () => playNext(false));
     } catch {}
+    updatePosition();
   }
+
+  if ("mediaSession" in navigator) {
+    const step = 10;
+    const actions = {
+      play: () => { if (audio.paused) togglePlayPause(); },
+      pause: () => { if (!audio.paused) togglePlayPause(); },
+      previoustrack: playPrev,
+      nexttrack: () => playNext(false),
+      seekto: d => seekTo(d.seekTime),
+      seekbackward: d => seekTo(audio.currentTime - (d.seekOffset || step)),
+      seekforward: d => seekTo(audio.currentTime + (d.seekOffset || step))
+    };
+    for (const [name, run] of Object.entries(actions)) {
+      try { navigator.mediaSession.setActionHandler(name, run); } catch {} // older phones lack some
+    }
+  }
+  for (const ev of ["loadedmetadata", "durationchange", "seeked", "play", "playing", "pause", "emptied"]) {
+    audio.addEventListener(ev, updatePosition);
+  }
+  audio.addEventListener("play", () => setPlaybackState("playing"));
+  audio.addEventListener("pause", () => setPlaybackState("paused"));
 
   audio.addEventListener("timeupdate", () => {
     const dur = audio.duration || state.currentTrack?.dur || 0;
@@ -2670,9 +2803,9 @@ body {
       return;
     }
 
-    document.documentElement.style.setProperty("--mini-bg", state.tintColor || "#5d141a");
 
     const cover = t.cover || FALLBACK_ART;
+    applyTint(cover);
     const liked = isLiked(t.id);
     const playingNow = state.isPlaying && !audio.paused && !audio.ended;
 
@@ -2848,7 +2981,7 @@ body {
               <div class="station-art" style="background:${s.bg};">
                 <div class="station-top">
                   <span class="station-logo">
-                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm4.2 14.1a.7.7 0 0 1-1 .2c-2.6-1.6-6-1.9-9.9-1a.7.7 0 1 1-.3-1.4c4.3-1 8-.6 10.9 1.2a.7.7 0 0 1 .3 1zm1.1-2.6a.9.9 0 0 1-1.2.3c-3-1.8-7.6-2.4-11.2-1.3a.9.9 0 1 1-.5-1.7c4.1-1.2 9.2-.6 12.6 1.5a.9.9 0 0 1 .3 1.2z"/></svg>
+                    <svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg>
                   </span>
                   <span class="station-tag">RADIO</span>
                 </div>
