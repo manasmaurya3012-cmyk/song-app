@@ -100,10 +100,10 @@ body {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(12, 12, 12, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  padding: 14px 16px 10px;
+  /* see-through like the bottom bar: no blur, fades into the content */
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0.5) 65%, transparent 100%);
+  padding: 14px 16px 16px;
+  margin-bottom: -6px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -557,7 +557,6 @@ body {
   color: #fff;
   display: grid;
   place-items: center;
-  backdrop-filter: blur(4px);
 }
 .single-card.playing .single-play-dot {
   background: var(--green);
@@ -662,7 +661,7 @@ body {
   position: sticky;
   top: 58px;
   z-index: 18;
-  background: rgba(12, 12, 12, 0.96);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.35) 70%, transparent 100%);
 }
 
 .search-box {
@@ -709,6 +708,9 @@ body {
 
 /* Browse Category 2-Col Grid */
 /* Home: the three chips share the full width */
+/* chips stay readable while covers scroll behind them */
+.top-header .chip:not(.active) { background: rgba(42, 42, 42, 0.82); }
+.top-header .page-title { text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
 .chip-fill .chip { flex: 1 1 0; text-align: center; justify-content: center; }
 /* an odd last card fills its row */
 .cat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -1153,19 +1155,13 @@ body {
   position: absolute;
   inset: -30px 0 0;
   z-index: -1;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.5) 45%, rgba(0, 0, 0, 0.66) 100%);
-  -webkit-backdrop-filter: blur(5px) saturate(1.3);
-  backdrop-filter: blur(5px) saturate(1.3);
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 45%);
-  mask-image: linear-gradient(180deg, transparent 0%, #000 45%);
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.5) 40%, rgba(0, 0, 0, 0.78) 100%);
   pointer-events: none;
 }
 /* with the mini player open, keep its colours clear of the fade */
 .has-mini .bottom-nav::before {
   inset: 0;
-  -webkit-mask-image: none;
-  mask-image: none;
-  background: rgba(0, 0, 0, 0.5);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.78) 100%);
 }
 
 .nav-item {
@@ -2340,11 +2336,64 @@ body {
     };
   }
 
+  // Results stay on the phone for a day, so opening the app again needs few requests
+  const SAVED = "soundcast-songs-v1";
+  const SAVED_MS = 24 * 60 * 60 * 1000;
+  const savedUrl = key => "https://saved.invalid/" + encodeURIComponent(key);
+
+  async function readSaved(key) {
+    try {
+      const hit = await (await caches.open(SAVED)).match(savedUrl(key));
+      const data = hit && await hit.json();
+      return data && Date.now() - data.at < SAVED_MS && Array.isArray(data.tracks) ? data.tracks : null;
+    } catch { return null; } // no Cache storage here
+  }
+
+  async function save(key, tracks) {
+    try {
+      await (await caches.open(SAVED)).put(savedUrl(key), new Response(JSON.stringify({ at: Date.now(), tracks })));
+    } catch {}
+  }
+
+  async function dropOldSaved() {
+    try {
+      const cache = await caches.open(SAVED);
+      for (const req of await cache.keys()) {
+        const data = await (await cache.match(req)).json();
+        if (Date.now() - data.at > SAVED_MS) await cache.delete(req);
+      }
+    } catch {}
+  }
+
+  // For the shelves: when the server says no, all of them wait together, longer with every refusal in a row
+  let quietUntil = 0;
+  let refusals = 0;
+  async function fetchForShelf(q, limit, opts) {
+    for (let attempt = 1; ; attempt++) {
+      while (quietUntil > Date.now()) await new Promise(r => setTimeout(r, quietUntil - Date.now()));
+      try {
+        const tracks = await fetchSongs(q, limit, null, { ...opts, background: true });
+        refusals = 0;
+        return tracks;
+      } catch (err) {
+        if (err.name === "AbortError" || attempt === 4 || !navigator.onLine) throw err;
+        refusals++;
+        quietUntil = Date.now() + Math.min(20000, 500 * 2 ** refusals);
+      }
+    }
+  }
+
   async function fetchSongs(query, limit = 14, signal, opts = {}) {
     const q = (query || "").trim();
     if (!q) return [];
     const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "") + "::" + (opts.page || 1);
     if (apiCache.has(cacheKey)) return apiCache.get(cacheKey);
+    const saved = await readSaved(cacheKey);
+    if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
+    if (saved) {
+      apiCache.set(cacheKey, saved);
+      return saved;
+    }
 
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
@@ -2355,9 +2404,19 @@ body {
     }
     try {
       const fetchLimit = (opts.matchArtist || opts.matchTitle) ? Math.max(limit * 2, 12) : limit;
-      const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit + (opts.page > 1 ? "&page=" + opts.page : ""), { signal: ctrl.signal });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
+      let data;
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit + (opts.page > 1 ? "&page=" + opts.page : ""), { signal: ctrl.signal });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          data = await res.json();
+          break;
+        } catch (err) {
+          // the server drops a request now and then: a search tries once more
+          if (ctrl.signal.aborted || opts.background || attempt === 2 || !navigator.onLine) throw err;
+          await new Promise(r => setTimeout(r, 800));
+        }
+      }
       const raw = Array.isArray(data?.data?.results) ? data.data.results : [];
       const seen = new Set();
       const mapped = [];
@@ -2390,6 +2449,7 @@ body {
       }
 
       apiCache.set(cacheKey, mapped);
+      if (mapped.length) save(cacheKey, mapped);
       return mapped;
     } finally {
       clearTimeout(timer);
@@ -2407,9 +2467,10 @@ body {
         const opts = { matchArtist: sp.matchArtist, matchTitle: sp.matchTitle };
         const limit = sp.limit || 8;
         const page = fresh && !sp.matchTitle ? 1 + Math.floor(Math.random() * 3) : 1;
-        let list = await fetchSongs(sp.q, limit, null, { ...opts, page });
+        const load = fresh ? fetchForShelf : (q, n, o) => fetchSongs(q, n, null, o);
+        let list = await load(sp.q, limit, { ...opts, page });
         // too few songs that far down the results: use the first page
-        if (page > 1 && list.length < Math.min(3, limit)) list = await fetchSongs(sp.q, limit, null, opts);
+        if (page > 1 && list.length < Math.min(3, limit)) list = await load(sp.q, limit, opts);
         for (const t of list) {
           const k = normText(t.title) + "::" + normText(t.artist);
           if (seen.has(k)) continue;
@@ -2473,25 +2534,53 @@ body {
   }
 
   async function bootstrapContent() {
+    // One singer per card is enough for its cover; openDetail() loads the others
+    const taste1 = x => {
+      if (x.queries.length < 2) return x.queries;
+      partialIds.add(x.id);
+      return shuffled(x.queries).slice(0, 1);
+    };
     const tasks = [
-      ...QUICK_PICKS.map(x => ({ id: x.id, queries: x.queries })),
-      ...RECOMMENDED_STATIONS.map(x => ({ id: x.id, queries: x.queries })),
-      ...TOP_MIXES.map(x => ({ id: x.id, queries: x.queries })),
+      ...QUICK_PICKS.map(x => ({ id: x.id, queries: taste1(x) })),
+      ...RECOMMENDED_STATIONS.map(x => ({ id: x.id, queries: taste1(x) })),
+      ...TOP_MIXES.map(x => ({ id: x.id, queries: taste1(x) })),
       { id: QUICK_SONG_FEED.id, queries: QUICK_SONG_FEED.queries },
       ...POPULAR_ARTISTS.map(x => ({ id: x.id, queries: [{ q: x.query, matchArtist: x.name, limit: 10 }] })),
-      ...MOOD_SPOTLIGHTS.map(x => ({ id: x.id, queries: x.queries })),
+      ...MOOD_SPOTLIGHTS.map(x => ({ id: x.id, queries: taste1(x) })),
       { id: FRESH_HITS_FEED.id, queries: FRESH_HITS_FEED.queries },
-      { id: LATEST_SONGS_FEED.id, queries: LATEST_SONGS_FEED.queries },
-      ...BROWSE_CATEGORIES.map(x => ({ id: x.id, queries: x.queries })),
-      ...DISCOVER_CARDS.map(x => ({ id: x.id, queries: x.queries })),
-      ...state.artists.map(x => ({
+    ];
+    await loadShelves(tasks);
+
+    // Load initial suggested songs batch at the bottom of Home
+    await loadNextSuggestedBatch();
+    dropOldSaved();
+  }
+
+  // Search and Library load their pictures when they are opened for the first time
+  const openedTabs = new Set();
+  function loadTab(tab) {
+    if (openedTabs.has(tab)) return;
+    if (tab === "search") {
+      openedTabs.add(tab);
+      loadShelves([
+        { id: LATEST_SONGS_FEED.id, queries: LATEST_SONGS_FEED.queries },
+        ...BROWSE_CATEGORIES.map(x => ({ id: x.id, queries: x.queries })),
+        ...DISCOVER_CARDS.map(x => ({ id: x.id, queries: x.queries }))
+      ]);
+    } else if (tab === "library") {
+      openedTabs.add(tab);
+      loadShelves(state.artists.map(x => ({
         id: x.id,
         queries: [{ q: x.query, matchArtist: x.name, limit: 12 }],
         isArtist: true
-      })),
-    ];
+      })));
+    }
+  }
 
-    await runPool(tasks, 4, async (task) => {
+  const partialIds = new Set(); // cards that hold only a part of their songs so far
+
+  async function loadShelves(tasks) {
+    await runPool(tasks, 3, async (task) => {
       const tracks = await fetchCollectionQueries(task.queries, true);
       if (tracks.length) {
         state.mediaCache[task.id] = tracks;
@@ -2505,9 +2594,6 @@ body {
         safeRefreshView();
       }
     });
-
-    // Load initial suggested songs batch at the bottom of Home
-    await loadNextSuggestedBatch();
   }
 
   // Infinite scroll on Home viewport
@@ -2859,10 +2945,14 @@ body {
     renderView();
     viewport.scrollTop = 0;
 
-    if ((cfg.queries || cfg.query) && !state.detailView.tracks.length) {
+    const partial = partialIds.has(cfg.id) && !cfg.tracks;
+    if ((cfg.queries || cfg.query) && (partial || !state.detailView.tracks.length)) {
       try {
         const specs = cfg.queries || [{ q: cfg.query, matchArtist: cfg.matchArtist, limit: 14 }];
-        const tracks = await fetchCollectionQueries(specs);
+        const all = await fetchCollectionQueries(specs);
+        const have = new Set(cached.map(t => t.id));
+        const tracks = [...cached, ...all.filter(t => !have.has(t.id))];
+        if (all.length) partialIds.delete(cfg.id);
         state.mediaCache[cfg.id] = tracks;
         if (state.detailView && state.detailView.id === cfg.id) {
           state.detailView.tracks = tracks;
@@ -3704,6 +3794,7 @@ body {
     setCreateSheet(false);
     state.detailView = null;
     state.tab = tab;
+    loadTab(tab);
     document.querySelectorAll(".bottom-nav .nav-item").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.tab === tab);
     });
@@ -4019,6 +4110,8 @@ body {
       hiddenAt = Date.now();
     } else if (hiddenAt && Date.now() - hiddenAt > 15 * 60 * 1000 && !booting && navigator.onLine) {
       rollHome();
+      openedTabs.clear();
+      loadTab(state.tab);
       state.suggestedBatches = [];
       state.nextBatchIdx = 0;
       boot();
