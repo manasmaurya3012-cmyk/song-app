@@ -1420,6 +1420,44 @@ body {
   padding-top: 8px;
 }
 
+/* More songs by the singer, below the player controls */
+.np-sheet > * { flex-shrink: 0; }
+.np-more { margin: 22px -20px 0; padding-bottom: 12px; }
+.np-more-title {
+  padding: 0 20px 12px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.np-more-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 0 20px 12px;
+  scrollbar-width: none;
+}
+.np-more-chips::-webkit-scrollbar { display: none; }
+.np-more-chips:empty { display: none; }
+.np-more-chips .chip { flex: none; }
+.np-more-chips .chip:not(.active) { background: rgba(255, 255, 255, 0.12); }
+.np-more-note {
+  padding: 14px 20px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.np-more-note:empty { display: none; }
+.np-more-note button {
+  margin-top: 10px;
+  padding: 9px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
 /* Modal Dialog */
 .modal-overlay {
   position: absolute;
@@ -1696,6 +1734,13 @@ body {
       <button class="icon-btn" id="npQueueBtn" aria-label="Open Queue">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
       </button>
+    </div>
+
+    <div class="np-more" id="npMore">
+      <div class="np-more-title" id="npMoreTitle"></div>
+      <div class="np-more-chips" id="npMoreChips"></div>
+      <div id="npMoreList"></div>
+      <div class="np-more-note" id="npMoreNote"></div>
     </div>
   </section>
 
@@ -2305,6 +2350,12 @@ body {
     }, 2400);
   }
 
+  // The artist line also names composers and lyricists; this keeps only who sings
+  function singersOf(raw) {
+    const all = Array.isArray(raw.artists?.all) ? raw.artists.all : [];
+    return [...new Set(all.filter(a => a?.role === "singer").map(a => decodeEntities(a.name)).filter(Boolean))];
+  }
+
   function mapSaavnSong(raw) {
     if (!raw) return null;
     const urls = Array.isArray(raw.downloadUrl) ? raw.downloadUrl : [];
@@ -2328,6 +2379,7 @@ body {
       id: String(raw.id || src),
       title: decodeEntities(raw.name || raw.title || "Untitled"),
       artist: artists || "Unknown Artist",
+      singers: singersOf(raw),
       album: decodeEntities(raw.album?.name || ""),
       dur: Number(raw.duration) || 0,
       cover,
@@ -2932,7 +2984,124 @@ body {
     document.getElementById("npContext").textContent = state.currentContext || "Soundcast";
     document.getElementById("npShuffleBtn").classList.toggle("active", state.shuffle);
     document.getElementById("npRepeatBtn").classList.toggle("active", state.repeat !== "off");
+    updateMoreBy();
   }
+
+  // MORE BY THE SINGER: the list below the player controls
+  const more = { singer: "", picked: "", pickedIn: null, tracks: [], keys: new Set(), page: 0, busy: false, done: false, failed: false, drawn: "" };
+  const MORE_PAGE = 40;
+  const moreContext = () => "More by " + more.singer;
+
+  function trackSingers(t) {
+    if (Array.isArray(t.singers) && t.singers.length) return t.singers;
+    return (t.artist || "").split(",").map(x => x.trim()).filter(x => x && x !== "Unknown Artist");
+  }
+
+  const songKey = t => normText(t.title.replace(/[([]\s*from\b.*$/i, "")) || t.id;
+
+  // The singer tapped in this list; else the one that was searched or opened; else the one shown before; else the first
+  function pickSinger(names) {
+    const context = state.currentContext || "";
+    if (more.pickedIn === context && names.includes(more.picked)) return more.picked;
+    const searched = normText(context.replace(/^Search: /, ""));
+    const isIt = n => {
+      const name = normText(n);
+      return name && (searched.includes(name) || (context.startsWith("Search: ") && searched.length > 2 && name.includes(searched)));
+    };
+    return names.find(isIt) || (names.includes(more.singer) ? more.singer : names[0]) || "";
+  }
+
+  function showSinger(name) {
+    Object.assign(more, { singer: name, tracks: [], keys: new Set(), page: 0, busy: false, done: false, failed: false, drawn: "" });
+    updateMoreBy();
+  }
+
+  function updateMoreBy() {
+    if (!state.npOpen || !state.currentTrack) return; // nothing is loaded until the player is opened
+    const names = trackSingers(state.currentTrack);
+    const want = pickSinger(names);
+    if (want !== more.singer) return showSinger(want);
+    document.getElementById("npMore").style.display = want ? "" : "none";
+    if (!want) return;
+
+    // redraw the rows only when something in them changed
+    const now = [state.currentTrack.id, more.tracks.length, more.busy, more.done, more.failed, state.liked.map(t => t.id)].join("|");
+    if (now !== more.drawn) {
+      more.drawn = now;
+      document.getElementById("npMoreTitle").textContent = moreContext();
+      const chips = document.getElementById("npMoreChips");
+      chips.innerHTML = names.length < 2 ? "" : names.map((n, i) =>
+        `<button class="chip ${n === want ? "active" : ""}" data-singer-idx="${i}">${escHtml(n)}</button>`).join("");
+      const active = chips.querySelector(".active");
+      if (active) chips.scrollLeft = active.offsetLeft - chips.offsetLeft - (chips.clientWidth - active.offsetWidth) / 2;
+      chips.querySelectorAll("[data-singer-idx]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const name = names[Number(btn.dataset.singerIdx)];
+          if (name === more.singer) return;
+          more.picked = name;
+          more.pickedIn = state.currentContext || "";
+          showSinger(name);
+        });
+      });
+      const list = document.getElementById("npMoreList");
+      list.innerHTML = more.tracks.length ? renderTrackRows(more.tracks) : "";
+      wireTrackRows(list, more.tracks, moreContext(), null);
+      const note = document.getElementById("npMoreNote");
+      note.innerHTML = more.failed ? 'Could not load the songs.<br><button>Try again</button>'
+        : more.busy ? "Loading songs..."
+        : more.done && !more.tracks.length ? "No more songs found." : "";
+      note.querySelector("button")?.addEventListener("click", () => { more.failed = false; loadMoreBy(); });
+    }
+    if (!more.page && !more.busy && !more.failed && !more.done) loadMoreBy();
+  }
+
+  async function loadMoreBy() {
+    if (more.busy || more.done || more.failed || !more.singer) return;
+    const singer = more.singer;
+    const keys = more.keys; // a new set for every singer shown
+    const stale = () => more.keys !== keys;
+    more.busy = true;
+    updateMoreBy();
+    try {
+      // about half of a result page is by the singer, so go on until there is a screenful
+      for (let added = 0, pages = 0; added < 12 && pages < 4 && !more.done; pages++) {
+        const found = await fetchForShelf(singer, MORE_PAGE, { page: more.page + 1 });
+        if (stale()) return;
+        more.page++;
+        if (!found.length) more.done = true;
+        const fresh = found.filter(t => {
+          if (!trackSingers(t).some(n => normText(n) === normText(singer)) || BAD_VERSION_RE.test(t.title)) return false;
+          const k = songKey(t);
+          return !keys.has(k) && keys.add(k);
+        });
+        added += fresh.length;
+        more.tracks.push(...fresh);
+        // when this list is what plays, the new songs play after it too
+        if (state.currentContext === moreContext()) {
+          const queued = new Set(state.queue.map(t => t.id));
+          state.queue.push(...fresh.filter(t => !queued.has(t.id)));
+        }
+        updateMoreBy();
+      }
+    } catch {
+      if (stale()) return;
+      more.failed = true;
+    }
+    more.busy = false;
+    updateMoreBy();
+  }
+
+  function openPlayer() {
+    if (!state.currentTrack) return;
+    state.npOpen = true;
+    npSheet.scrollTop = 0;
+    npSheet.classList.add("open");
+    updateMoreBy();
+  }
+
+  npSheet.addEventListener("scroll", () => {
+    if (npSheet.scrollHeight - npSheet.scrollTop - npSheet.clientHeight < 700) loadMoreBy();
+  }, { passive: true });
 
   // Open Detail View
   async function openDetail(cfg) {
@@ -4045,16 +4214,8 @@ body {
   document.getElementById("actCreateCollab").addEventListener("click", () => openCreatePlaylistModal("Collaborative Playlist"));
   document.getElementById("actCreateBlend").addEventListener("click", openBlendModal);
 
-  document.getElementById("miniInfoTap").addEventListener("click", () => {
-    if (!state.currentTrack) return;
-    state.npOpen = true;
-    npSheet.classList.add("open");
-  });
-  document.getElementById("miniThumb").addEventListener("click", () => {
-    if (!state.currentTrack) return;
-    state.npOpen = true;
-    npSheet.classList.add("open");
-  });
+  document.getElementById("miniInfoTap").addEventListener("click", openPlayer);
+  document.getElementById("miniThumb").addEventListener("click", openPlayer);
   document.getElementById("miniPlayBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     togglePlayPause();
