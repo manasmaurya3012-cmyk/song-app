@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
 <style>
 *, *::before, *::after {
   box-sizing: border-box;
@@ -108,14 +108,49 @@ body {
   gap: 10px;
 }
 
+.app-logo { display: block; width: 100%; height: 100%; }
+
+/* Opening screen: same picture as the Android splash, then the logo moves to the header */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #000;
+  display: grid;
+  place-items: center;
+  transition: background-color 0.55s ease;
+  animation: splashGone 0.4s 8s forwards; /* never stay stuck */
+}
+.splash-logo {
+  width: 300px;
+  height: 300px;
+  border-radius: 21.9%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #242424, #000);
+  transition: transform 0.6s cubic-bezier(0.5, 0, 0.15, 1), border-radius 0.6s ease, opacity 0.2s ease 0.5s;
+}
+.splash-logo rect {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: splashBar 0.9s ease-in-out 0.5s infinite alternate;
+}
+.splash-logo rect:nth-child(2n) { animation-delay: 0.7s; }
+.splash-logo rect:nth-child(3n) { animation-delay: 0.9s; }
+.splash.done { background-color: transparent; pointer-events: none; }
+.splash.done .splash-logo { border-radius: 50%; opacity: 0; }
+@keyframes splashBar { to { transform: scaleY(0.55); } }
+@keyframes splashGone { to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo rect { animation: none; }
+  .splash-logo { transition: opacity 0.3s ease; }
+}
+
 .avatar-btn {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #c47b52;
-  color: #121212;
-  font-weight: 800;
-  font-size: 15px;
+  background: linear-gradient(135deg, #242424, #000);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
   border: none;
   display: grid;
   place-items: center;
@@ -1484,6 +1519,17 @@ body {
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="appLogoFill" gradientUnits="userSpaceOnUse" x1="0" y1="110" x2="0" y2="400"><stop offset="0" stop-color="#4bf58a"/><stop offset="1" stop-color="#169c46"/></linearGradient>
+    <g id="appLogoBars" fill="url(#appLogoFill)"><rect x="83" y="202" width="36" height="108" rx="18"/><rect x="145" y="163" width="36" height="186" rx="18"/><rect x="207" y="118" width="36" height="276" rx="18"/><rect x="269" y="151" width="36" height="210" rx="18"/><rect x="331" y="187" width="36" height="138" rx="18"/><rect x="393" y="217" width="36" height="78" rx="18"/></g>
+  </defs>
+</svg>
+<div class="splash" id="splash" aria-hidden="true">
+  <div class="splash-logo" id="splashLogo">
+    <svg class="app-logo" viewBox="0 0 512 512"><g fill="url(#appLogoFill)"><rect x="83" y="202" width="36" height="108" rx="18"/><rect x="145" y="163" width="36" height="186" rx="18"/><rect x="207" y="118" width="36" height="276" rx="18"/><rect x="269" y="151" width="36" height="210" rx="18"/><rect x="331" y="187" width="36" height="138" rx="18"/><rect x="393" y="217" width="36" height="78" rx="18"/></g></svg>
+  </div>
+</div>
 <div class="app-shell" id="appShell">
   <main class="viewport" id="viewport"></main>
 
@@ -1722,8 +1768,33 @@ body {
     return String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
   }
 
+  // ---- Home content pools: every opening of the app shows another selection (see rollHome) ----
+  const bySinger = (names, limit) => names.map(n => ({ q: n, matchArtist: n, limit }));
+  const makeStation = (id, title, names, bg, tint) =>
+    ({ id, title, subtitle: names.join(", "), bg, tint, queries: bySinger(names, 5), type: "music" });
+  const makeMix = (id, title, names, accent, tint) =>
+    ({ id, title, subtitle: names.join(", "), accent, tint, queries: bySinger(names, 5), type: "music" });
+  const makeMood = (id, title, sub, rgb, tint, searches) =>
+    ({ id, title, sub, c1: "rgba(" + rgb + ", 0.72)", tint, queries: searches.map(q => ({ q, limit: 5 })) });
+  const makeBatch = (label, names) => ({ label, queries: bySinger(names, 5) });
+
+  const ARTIST_POOL = [
+    "Arijit Singh", "Anuv Jain", "Diljit Dosanjh", "Shreya Ghoshal", "Pritam", "AP Dhillon", "Arctic Monkeys",
+    "Karan Aujla", "Jubin Nautiyal", "Neha Kakkar", "Darshan Raval", "Armaan Malik", "Vishal Mishra", "B Praak", "Badshah",
+    "Sonu Nigam", "Sunidhi Chauhan", "KK", "Mohit Chauhan", "A.R. Rahman", "Anirudh Ravichander", "Sid Sriram", "Guru Randhawa",
+    "Harrdy Sandhu", "Prateek Kuhad", "Jasleen Royal", "Kishore Kumar", "Lata Mangeshkar", "Udit Narayan", "Kailash Kher",
+    "Shubh", "Raftaar", "KR$NA", "The Weeknd", "Ed Sheeran", "Taylor Swift", "Coldplay", "Billie Eilish", "Justin Bieber",
+    "Kumar Sanu", "Alka Yagnik", "Palak Muchhal", "Asees Kaur", "Tulsi Kumar", "Monali Thakur", "Dhvani Bhanushali", "Sachet Tandon",
+    "Stebin Ben", "King", "Talwiinder", "Faheem Abdullah", "Shankar Mahadevan", "Mika Singh", "Tony Kakkar", "Yo Yo Honey Singh",
+    "Jass Manak", "Satinder Sartaaj", "Amrinder Gill", "Sidhu Moose Wala", "Mohammed Rafi", "Jagjit Singh", "Ritviz", "The Local Train",
+    "Aditya Rikhari", "Selena Gomez", "Ariana Grande", "Bruno Mars", "Maroon 5", "Imagine Dragons", "One Direction", "BTS"
+  ];
+  const RADIO_TINTS = ["#5a1118", "#4a2538", "#233658", "#194a34", "#57480e", "#3b276b", "#134e4a", "#613626"];
+
+  const MIX_ACCENTS = ["#f59e0b", "#ec4899", "#1ed760", "#fb7185", "#facc15", "#a855f7", "#2dd4bf", "#38bdf8"];
+
   // Home Section 1: 2x2 Quick Picks
-  const QUICK_PICKS = [
+  const QUICK_PICK_POOL = [
     {
       id: "qp_selfaware",
       title: "Self Aware",
@@ -1767,7 +1838,7 @@ body {
   ];
 
   // Home Section 2: Recommended Stations (Radio Cards)
-  const RECOMMENDED_STATIONS = [
+  const STATION_POOL = [
     {
       id: "st_nazar",
       title: "Nazar",
@@ -1871,11 +1942,22 @@ body {
         { q: "Billie Eilish", matchArtist: "Billie Eilish", limit: 4 }
       ],
       type: "music"
-    }
+    },
+    makeStation("st_shreya", "Shreya Melodies", ["Shreya Ghoshal", "Sunidhi Chauhan", "Palak Muchhal"], "#fbcfe8", "#5b1f45"),
+    makeStation("st_rahman", "Rahman Magic", ["A.R. Rahman", "Javed Ali", "Hariharan"], "#fcd34d", "#54400c"),
+    makeStation("st_hiphop", "Desi Hip Hop", ["KR$NA", "Raftaar", "Emiway Bantai"], "#fca5a5", "#561c1c"),
+    makeStation("st_tamil", "Tamil Beats", ["Anirudh Ravichander", "Yuvan Shankar Raja", "Sid Sriram"], "#a5f3fc", "#164450"),
+    makeStation("st_telugu", "Telugu Hits", ["Devi Sri Prasad", "Thaman S", "Anurag Kulkarni"], "#bef264", "#34480f"),
+    makeStation("st_golden", "Golden Era", ["Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi"], "#fdba74", "#5a3312"),
+    makeStation("st_ghazal", "Ghazal Nights", ["Jagjit Singh", "Ghulam Ali", "Pankaj Udhas"], "#a5b4fc", "#2a2f66"),
+    makeStation("st_party", "Party Nonstop", ["Badshah", "Yo Yo Honey Singh", "Neha Kakkar"], "#f9a8d4", "#5c1a3d"),
+    makeStation("st_pop", "Pop World", ["Ed Sheeran", "Taylor Swift", "Selena Gomez"], "#93c5fd", "#1c3a63"),
+    makeStation("st_heart", "Broken Hearts", ["B Praak", "Jubin Nautiyal", "Ankit Tiwari"], "#cbd5e1", "#334155"),
+    makeStation("st_indiepop", "Indie Wave", ["Ritviz", "The Local Train", "Aditya Rikhari"], "#86efac", "#1b4a2c")
   ];
 
   // Home Section 3: Your Top Mixes
-  const TOP_MIXES = [
+  const MIX_POOL = [
     {
       id: "mix_indie_folk",
       title: "Indie Folk Mix",
@@ -1971,34 +2053,20 @@ body {
       tint: "#133b4e",
       queries: [{ q: "Hindi story podcast", limit: 10 }],
       type: "podcasts"
-    }
-  ];
-
-  // Home Section 4: Quick Picks 3-Row Snap Columns (Instant Tap-to-Play Songs)
-  const QUICK_SONG_FEED = {
-    id: "feed_trending_snap",
-    queries: [
-      { q: "Arijit Singh latest", matchArtist: "Arijit Singh", limit: 4 },
-      { q: "Anuv Jain", matchArtist: "Anuv Jain", limit: 4 },
-      { q: "Diljit Dosanjh", matchArtist: "Diljit Dosanjh", limit: 4 },
-      { q: "AP Dhillon", matchArtist: "AP Dhillon", limit: 3 }
-    ]
-  };
-
-  // Home Section 5: Popular Artists (Circular Portraits)
-  const POPULAR_ARTISTS = [
-    { id: "pop_arijit", name: "Arijit Singh", query: "Arijit Singh" },
-    { id: "pop_anuv", name: "Anuv Jain", query: "Anuv Jain" },
-    { id: "pop_diljit", name: "Diljit Dosanjh", query: "Diljit Dosanjh" },
-    { id: "pop_shreya", name: "Shreya Ghoshal", query: "Shreya Ghoshal" },
-    { id: "pop_atif", name: "Atif Aslam", query: "Atif Aslam" },
-    { id: "pop_pritam", name: "Pritam", query: "Pritam" },
-    { id: "pop_ap", name: "AP Dhillon", query: "AP Dhillon" },
-    { id: "pop_arctic", name: "Arctic Monkeys", query: "Arctic Monkeys" },
+    },
+    makeMix("mix_shreya", "Shreya Ghoshal Mix", ["Shreya Ghoshal", "Sonu Nigam"], "#f472b6", "#501937"),
+    makeMix("mix_kk", "KK Forever Mix", ["KK", "Kumar Sanu"], "#60a5fa", "#1a3357"),
+    makeMix("mix_punjabipop", "Punjabi Pop Mix", ["Guru Randhawa", "Harrdy Sandhu", "Jassie Gill"], "#fb923c", "#53300f"),
+    makeMix("mix_sad", "Sad Songs Mix", ["B Praak", "Jubin Nautiyal", "Vishal Mishra"], "#94a3b8", "#28323f"),
+    makeMix("mix_rap", "Desi Rap Mix", ["KR$NA", "Raftaar", "Badshah"], "#ef4444", "#4f1515"),
+    makeMix("mix_engpop", "English Pop Mix", ["Ed Sheeran", "Justin Bieber", "Charlie Puth"], "#38bdf8", "#133b4e"),
+    makeMix("mix_oldgold", "Old Is Gold Mix", ["Kishore Kumar", "Asha Bhosle", "Mukesh"], "#eab308", "#4a3a08"),
+    makeMix("mix_south", "South Hits Mix", ["Anirudh Ravichander", "Sid Sriram", "Devi Sri Prasad"], "#22c55e", "#14482a"),
+    makeMix("mix_indiepop", "Indie Pop Mix", ["Ritviz", "The Local Train", "Zaeden"], "#c084fc", "#3c1f5c")
   ];
 
   // Home Section 6: Wide Mood & Vibe Spotlights
-  const MOOD_SPOTLIGHTS = [
+  const MOOD_POOL = [
     {
       id: "mood_drive",
       title: "Late Night Drive",
@@ -2030,38 +2098,126 @@ body {
       c1: "rgba(5, 150, 105, 0.72)",
       tint: "#064e3b",
       queries: [{ q: "Coke Studio Pasoori", limit: 5 }, { q: "Arijit Singh unplugged", limit: 5 }, { q: "Jasleen Royal Heeriye", limit: 5 }]
-    }
+    },
+    makeMood("mood_rain", "Rainy Day", "Songs for the monsoon", "8, 145, 178", "#083344", ["Barish", "Tum Hi Ho", "Rimjhim"]),
+    makeMood("mood_workout", "Workout Power", "Push through the last set", "220, 38, 38", "#450a0a", ["Workout Hindi", "Badshah", "Raftaar"]),
+    makeMood("mood_coffee", "Coffee & Chill", "Slow mornings, soft voices", "146, 64, 14", "#3b1d0a", ["Anuv Jain", "Prateek Kuhad", "Osho Jain"]),
+    makeMood("mood_sad", "Broken Heart", "Let it all out", "71, 85, 105", "#1e293b", ["Channa Mereya", "B Praak", "Jubin Nautiyal"]),
+    makeMood("mood_wedding", "Shaadi Dhamaal", "Dance floor favourites", "192, 38, 211", "#4a044e", ["Bollywood wedding", "London Thumakda", "Neha Kakkar"]),
+    makeMood("mood_road", "Road Trip", "Windows down, volume up", "2, 132, 199", "#082f49", ["Ilahi", "Yeh Jawaani Hai Deewani", "Zindagi Na Milegi Dobara"])
   ];
 
-  // Search Latest Songs Feed
-  const LATEST_SONGS_FEED = {
-    id: "feed_latest_search",
-    queries: [
-      { q: "Latest Hindi Songs 2025", limit: 6 },
-      { q: "New Punjabi Songs 2025", limit: 5 },
-      { q: "Arijit Singh latest", matchArtist: "Arijit Singh", limit: 4 }
-    ]
-  };
-
-  // Home Section 7: Fresh Singles & Hits (Square Direct-Play Cards)
-  const FRESH_HITS_FEED = {
-    id: "feed_fresh_hits",
-    queries: [
-      { q: "Karan Aujla", matchArtist: "Karan Aujla", limit: 3 },
-      { q: "Vishal Mishra", matchArtist: "Vishal Mishra", limit: 3 },
-      { q: "Sachet Tandon", matchArtist: "Sachet", limit: 3 },
-      { q: "Shubh", matchArtist: "Shubh", limit: 3 }
-    ]
-  };
-
   // Home Section 8: Endless Scroll Batches ("Suggested Songs For You")
-  const INFINITE_BATCHES = [
+  const BATCH_POOL = [
     { label: "Top Hindi & Indie Picks", queries: [{ q: "Pritam hits", limit: 6 }, { q: "Mohit Chauhan", matchArtist: "Mohit Chauhan", limit: 6 }] },
     { label: "90s & 2000s Bollywood Classics", queries: [{ q: "KK Bollywood songs", matchArtist: "KK", limit: 6 }, { q: "Sonu Nigam hits", matchArtist: "Sonu Nigam", limit: 6 }] },
     { label: "Global Pop & Chill", queries: [{ q: "The Weeknd", matchArtist: "The Weeknd", limit: 5 }, { q: "Coldplay", matchArtist: "Coldplay", limit: 5 }, { q: "Billie Eilish", matchArtist: "Billie Eilish", limit: 4 }] },
     { label: "Punjabi & Party Anthems", queries: [{ q: "Badshah", matchArtist: "Badshah", limit: 5 }, { q: "Harrdy Sandhu", matchArtist: "Harrdy Sandhu", limit: 5 }, { q: "Guru Randhawa", matchArtist: "Guru Randhawa", limit: 4 }] },
-    { label: "Soulful & Sad Melodies", queries: [{ q: "B Praak", matchArtist: "B Praak", limit: 5 }, { q: "Jubin Nautiyal", matchArtist: "Jubin Nautiyal", limit: 5 }, { q: "Darshan Raval", matchArtist: "Darshan Raval", limit: 5 }] }
+    { label: "Soulful & Sad Melodies", queries: [{ q: "B Praak", matchArtist: "B Praak", limit: 5 }, { q: "Jubin Nautiyal", matchArtist: "Jubin Nautiyal", limit: 5 }, { q: "Darshan Raval", matchArtist: "Darshan Raval", limit: 5 }] },
+    makeBatch("Shreya, Sunidhi & Neha", ["Shreya Ghoshal", "Sunidhi Chauhan", "Neha Kakkar"]),
+    makeBatch("Evergreen Classics", ["Kishore Kumar", "Lata Mangeshkar", "Mohammed Rafi"]),
+    makeBatch("Desi Hip Hop", ["KR$NA", "Raftaar", "Emiway Bantai"]),
+    makeBatch("South Superhits", ["Anirudh Ravichander", "Sid Sriram", "Devi Sri Prasad"]),
+    makeBatch("English Favourites", ["Ed Sheeran", "Taylor Swift", "Justin Bieber"]),
+    makeBatch("A.R. Rahman & Friends", ["A.R. Rahman", "Javed Ali", "Hariharan"])
   ];
+
+  // ---- Today's selection ----
+  let QUICK_PICKS, RECOMMENDED_STATIONS, TOP_MIXES, QUICK_SONG_FEED, POPULAR_ARTISTS,
+    MOOD_SPOTLIGHTS, FRESH_HITS_FEED, LATEST_SONGS_FEED, INFINITE_BATCHES;
+
+  function shuffled(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // What the listener plays and likes, kept on this phone only: { "Artist": score }
+  function noteTaste(track) {
+    if (!track || String(track.id).startsWith("local_")) return;
+    const taste = LS.get("sc_taste", {}) || {};
+    for (const name of String(track.artist || "").split(", ").slice(0, 2)) {
+      if (name && name !== "Unknown Artist") taste[name] = (Number(taste[name]) || 0) + 1;
+    }
+    const top = Object.entries(taste).sort((a, b) => b[1] - a[1]).slice(0, 40);
+    LS.set("sc_taste", Object.fromEntries(top));
+  }
+
+  function tasteArtists() {
+    const score = new Map(Object.entries(LS.get("sc_taste", {}) || {}));
+    for (const t of LS.get("sc_liked", []) || []) {
+      const name = String(t?.artist || "").split(", ")[0];
+      if (name && !String(t.id).startsWith("local_")) score.set(name, (Number(score.get(name)) || 0) + 2);
+    }
+    return [...score].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+  }
+
+  function rollHome() {
+    const seen = new Set(LS.get("sc_last_home", []) || []); // shown last time: only used when a pool runs out
+    const now = [];
+    const idOf = x => typeof x === "string" ? x : (x.id || x.label);
+    const pick = (pool, n) => {
+      const mixed = shuffled(pool);
+      const out = [...mixed.filter(x => !seen.has(idOf(x))), ...mixed.filter(x => seen.has(idOf(x)))].slice(0, n);
+      now.push(...out.map(idOf));
+      return out;
+    };
+    const key = name => normText(name) || encodeURIComponent(name).replace(/[^a-z0-9]/gi, "");
+    const favs = tasteArtists().filter(key);
+    const others = ARTIST_POOL.filter(n => !favs.includes(n));
+
+    const favRadio = pick(favs, 2);
+    const favShelf = pick(favs.filter(n => !favRadio.includes(n)), 2);
+    const favMix = pick(favs.filter(n => !favRadio.includes(n) && !favShelf.includes(n)), 1);
+    const names = pick(others, 23); // every shelf below takes its own part, so no name shows twice
+
+    const shelf = [...favShelf, ...names.splice(0, 8 - favShelf.length)];
+    POPULAR_ARTISTS = shuffled(shelf).map(name => ({ id: "pop_" + key(name), name, query: name }));
+
+    const radio = [...favRadio, ...names.splice(0, 3 - favRadio.length)].map(name => ({
+      id: "qp_" + key(name),
+      title: name + " Radio",
+      queries: [{ q: name, matchArtist: name, limit: 14 }],
+      tint: RADIO_TINTS[Math.floor(Math.random() * RADIO_TINTS.length)],
+      type: "music"
+    }));
+    QUICK_PICKS = shuffled([...radio, ...pick(QUICK_PICK_POOL.filter(q => !radio.some(r => r.title === q.title)), 1)]);
+
+    RECOMMENDED_STATIONS = pick(STATION_POOL, 8);
+
+    const podcasts = MIX_POOL.filter(m => m.type === "podcasts"); // the Podcasts chip needs one
+    TOP_MIXES = [
+      ...favMix.map(name => makeMix("mix_fav_" + key(name), name + " Mix", [name], "#1ed760", "#144827")),
+      ...shuffled([
+        ...pick(MIX_POOL.filter(m => m.type !== "podcasts"), 4 - favMix.length),
+        ...names.splice(0, 3).map(name => makeMix(
+          "mix_one_" + key(name), name + " Mix", [name],
+          MIX_ACCENTS[Math.floor(Math.random() * MIX_ACCENTS.length)],
+          RADIO_TINTS[Math.floor(Math.random() * RADIO_TINTS.length)]
+        ))
+      ]),
+      ...podcasts
+    ];
+    MOOD_SPOTLIGHTS = pick(MOOD_POOL, 4);
+
+    const year = new Date().getFullYear();
+    QUICK_SONG_FEED = { id: "feed_trending_snap", queries: bySinger(names.splice(0, 4), 4) };
+    FRESH_HITS_FEED = { id: "feed_fresh_hits", queries: bySinger(names.splice(0, 4), 3) };
+    LATEST_SONGS_FEED = {
+      id: "feed_latest_search",
+      queries: [
+        { q: "Latest Hindi Songs " + year, limit: 6 },
+        { q: "New Punjabi Songs " + year, limit: 5 },
+        ...bySinger(names.splice(0, 1), 4)
+      ]
+    };
+    INFINITE_BATCHES = shuffled(BATCH_POOL);
+    LS.set("sc_last_home", now);
+  }
+  rollHome();
 
   const BROWSE_CATEGORIES = [
     { id: "cat_music", title: "Music", color: "#dc148c", queries: [{ q: "Top Hindi Hits", limit: 14 }] },
@@ -2185,7 +2341,7 @@ body {
   async function fetchSongs(query, limit = 14, signal, opts = {}) {
     const q = (query || "").trim();
     if (!q) return [];
-    const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "");
+    const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "") + "::" + (opts.page || 1);
     if (apiCache.has(cacheKey)) return apiCache.get(cacheKey);
 
     const ctrl = new AbortController();
@@ -2197,7 +2353,7 @@ body {
     }
     try {
       const fetchLimit = (opts.matchArtist || opts.matchTitle) ? Math.max(limit * 2, 12) : limit;
-      const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit, { signal: ctrl.signal });
+      const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit + (opts.page > 1 ? "&page=" + opts.page : ""), { signal: ctrl.signal });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const data = await res.json();
       const raw = Array.isArray(data?.data?.results) ? data.data.results : [];
@@ -2219,7 +2375,7 @@ body {
         if (mapped.length >= limit) break;
       }
 
-      if (!mapped.length && raw.length) {
+      if (!mapped.length && raw.length && !(opts.page > 1)) {
         for (const item of raw) {
           const t = mapSaavnSong(item);
           if (!t || BAD_VERSION_RE.test(t.title)) continue;
@@ -2239,16 +2395,19 @@ body {
     }
   }
 
-  async function fetchCollectionQueries(querySpecs) {
+  // fresh: take a random part of the results and mix the order, for the Home and Search shelves
+  async function fetchCollectionQueries(querySpecs, fresh = false) {
     const specs = Array.isArray(querySpecs) ? querySpecs : [];
     const seen = new Set();
     const out = [];
     for (const sp of specs) {
       try {
-        const list = await fetchSongs(sp.q, sp.limit || 8, null, {
-          matchArtist: sp.matchArtist,
-          matchTitle: sp.matchTitle
-        });
+        const opts = { matchArtist: sp.matchArtist, matchTitle: sp.matchTitle };
+        const limit = sp.limit || 8;
+        const page = fresh && !sp.matchTitle ? 1 + Math.floor(Math.random() * 3) : 1;
+        let list = await fetchSongs(sp.q, limit, null, { ...opts, page });
+        // too few songs that far down the results: use the first page
+        if (page > 1 && list.length < Math.min(3, limit)) list = await fetchSongs(sp.q, limit, null, opts);
         for (const t of list) {
           const k = normText(t.title) + "::" + normText(t.artist);
           if (seen.has(k)) continue;
@@ -2257,7 +2416,7 @@ body {
         }
       } catch {}
     }
-    return out;
+    return fresh ? shuffled(out) : out;
   }
 
   async function runPool(items, concurrency, fn) {
@@ -2271,21 +2430,62 @@ body {
     await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
   }
 
+  // Songs arrive in many small parts: redraw at most every 400 ms and keep all scroll positions
+  let refreshTimer = null;
   function safeRefreshView() {
+    if (!refreshTimer) refreshTimer = setTimeout(refreshNow, 400);
+  }
+
+  function refreshNow() {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
     const activeTag = document.activeElement?.tagName;
     if (!state.detailView && activeTag !== "INPUT") {
+      const shelves = () => [...viewport.querySelectorAll(".h-shelf, .snap-cols")];
       const prevScroll = viewport.scrollTop;
+      const prevLeft = shelves().map(el => [el.className, el.scrollLeft]);
       renderView();
       viewport.scrollTop = prevScroll;
+      // match by kind: the snap-cols shelf only appears once its songs are there
+      for (const kind of ["h-shelf", "snap-cols"]) {
+        const old = prevLeft.filter(x => x[0] === kind);
+        shelves().filter(el => el.className === kind).forEach((el, n) => { if (old[n]?.[1]) el.scrollLeft = old[n][1]; });
+      }
     }
   }
+
+  // Opening screen -> Home: the logo flies to its place in the header
+  let splashDone = false;
+  async function hideSplash() {
+    if (splashDone) return;
+    splashDone = true;
+    const splash = document.getElementById("splash");
+    const logo = document.getElementById("splashLogo");
+    refreshNow();
+    const covers = [...viewport.querySelectorAll(".quick-thumb, .st-circ")].slice(0, 10);
+    await Promise.race([
+      Promise.all(covers.map(img => img.decode().catch(() => {}))),
+      new Promise(r => setTimeout(r, 1200))
+    ]);
+    const to = viewport.querySelector(".avatar-btn")?.getBoundingClientRect();
+    const from = logo.getBoundingClientRect();
+    if (to && from.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      logo.style.transform = `translate(${dx}px, ${dy}px) scale(${to.width / from.width})`;
+    }
+    splash.classList.add("done");
+    setTimeout(() => splash.remove(), 800);
+  }
+  setTimeout(hideSplash, 4000); // slow or no internet: open anyway
+
 
   async function loadNextSuggestedBatch() {
     if (state.loadingMore || state.nextBatchIdx >= INFINITE_BATCHES.length) return;
     state.loadingMore = true;
     const batch = INFINITE_BATCHES[state.nextBatchIdx];
     try {
-      const tracks = await fetchCollectionQueries(batch.queries);
+      const tracks = await fetchCollectionQueries(batch.queries, true);
       state.nextBatchIdx++;
       if (tracks.length) {
         state.suggestedBatches.push({ label: batch.label, tracks });
@@ -2315,8 +2515,17 @@ body {
       })),
     ];
 
+    // the opening screen goes away once the top of Home has its songs
+    const firstIds = new Set([...QUICK_PICKS, ...RECOMMENDED_STATIONS.slice(0, 3)].map(x => x.id));
+
     await runPool(tasks, 4, async (task) => {
-      const tracks = await fetchCollectionQueries(task.queries);
+      let tracks = [];
+      try {
+        tracks = await fetchCollectionQueries(task.queries, true);
+      } finally {
+        firstIds.delete(task.id);
+        if (!firstIds.size) setTimeout(hideSplash, 0); // after this task's songs are stored
+      }
       if (tracks.length) {
         state.mediaCache[task.id] = tracks;
         if (task.isArtist) {
@@ -2383,6 +2592,7 @@ body {
       state.queueIdx = state.queue.findIndex(t => t.id === track.id);
     }
 
+    if (state.currentTrack?.id !== track.id) noteTaste(track);
     state.currentTrack = track;
     if (contextName) state.currentContext = contextName;
     if (tint) state.tintColor = tint;
@@ -2673,7 +2883,7 @@ body {
 
     viewport.innerHTML = `
       <header class="top-header">
-        <button class="avatar-btn" id="avatarTap" aria-label="Profile">M</button>
+        <button class="avatar-btn" id="avatarTap" aria-label="Profile"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></button>
         <div class="chip-row">
           <button class="chip ${filterChip === "all" ? "active" : ""}" data-hchip="all">All</button>
           <button class="chip ${filterChip === "music" ? "active" : ""}" data-hchip="music">Music</button>
@@ -2956,7 +3166,7 @@ body {
 
     viewport.innerHTML = `
       <header class="top-header">
-        <button class="avatar-btn" id="avatarTap" aria-label="Profile">M</button>
+        <button class="avatar-btn" id="avatarTap" aria-label="Profile"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></button>
         <h1 class="page-title">Search</h1>
         <button class="icon-btn" id="scanQuickBtn" aria-label="Quick trending" title="Trending">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -3111,7 +3321,7 @@ body {
   function renderSource() {
     viewport.innerHTML = `
       <header class="top-header">
-        <button class="avatar-btn" id="avatarTap" aria-label="Profile">M</button>
+        <button class="avatar-btn" id="avatarTap" aria-label="Profile"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></button>
         <h1 class="page-title">Source</h1>
       </header>
       <div class="source-note">
@@ -3146,7 +3356,7 @@ body {
 
     viewport.innerHTML = `
       <header class="top-header">
-        <button class="avatar-btn" id="avatarTap" aria-label="Profile">M</button>
+        <button class="avatar-btn" id="avatarTap" aria-label="Profile"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></button>
         <h1 class="page-title">Your Library</h1>
         <button class="icon-btn" id="libHistoryBtn" aria-label="Queue" title="Queue">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
@@ -3462,7 +3672,7 @@ body {
         <button class="icon-btn" id="mClose">✕</button>
       </div>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-        <div class="avatar-btn" style="width:46px;height:46px;font-size:20px;">M</div>
+        <div class="avatar-btn" style="width:46px;height:46px;"><svg class="app-logo" viewBox="0 0 512 512" aria-hidden="true"><use href="#appLogoBars"/></svg></div>
         <div>
           <div style="font-size:16px;font-weight:700;">Soundcast Listener</div>
           <div style="font-size:13px;color:var(--text-sub);margin-top:2px;">
@@ -3733,9 +3943,28 @@ body {
     }
   });
 
+  // Coming back after a while counts as opening the app again
+  let hiddenAt = 0;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+    } else if (hiddenAt && Date.now() - hiddenAt > 15 * 60 * 1000 && !booting && navigator.onLine) {
+      rollHome();
+      state.suggestedBatches = [];
+      state.nextBatchIdx = 0;
+      boot();
+    }
+  });
+
+  let booting = false;
+  async function boot() {
+    booting = true;
+    try { await bootstrapContent(); } finally { booting = false; }
+  }
+
   renderView();
   updatePlayerUI();
-  bootstrapContent();
+  boot();
 })();
 </script>
 <script>
