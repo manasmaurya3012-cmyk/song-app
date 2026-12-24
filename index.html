@@ -2794,7 +2794,7 @@ body {
     const filterChip = state.homeChip;
     const qpItems = QUICK_PICKS.filter(q => filterChip === "all" || filterChip === "music" || q.type === filterChip);
     const stItems = RECOMMENDED_STATIONS.filter(s => filterChip === "all" || filterChip === "music" || s.type === filterChip);
-    const mixItems = TOP_MIXES.filter(m => filterChip === "all" || m.type === filterChip || (filterChip === "audiobooks" && m.type === "podcasts"));
+    const mixItems = TOP_MIXES.filter(m => filterChip === "all" || m.type === filterChip);
 
     const trendingTracks = state.mediaCache[QUICK_SONG_FEED.id] || [];
     const freshTracks = state.mediaCache[FRESH_HITS_FEED.id] || [];
@@ -2814,7 +2814,6 @@ body {
           <button class="chip ${filterChip === "all" ? "active" : ""}" data-hchip="all">All</button>
           <button class="chip ${filterChip === "music" ? "active" : ""}" data-hchip="music">Music</button>
           <button class="chip ${filterChip === "podcasts" ? "active" : ""}" data-hchip="podcasts">Podcasts</button>
-          <button class="chip ${filterChip === "audiobooks" ? "active" : ""}" data-hchip="audiobooks">Audiobooks</button>
         </div>
       </header>
 
