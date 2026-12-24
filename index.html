@@ -110,7 +110,7 @@ body {
 
 .app-logo { display: block; width: 100%; height: 100%; }
 
-/* Opening screen: same picture as the Android splash, then the logo moves to the header */
+/* Opening screen: same picture as the Android splash, until Home is ready */
 .splash {
   position: fixed;
   inset: 0;
@@ -118,8 +118,7 @@ body {
   background: #000;
   display: grid;
   place-items: center;
-  transition: background-color 0.55s ease;
-  animation: splashGone 0.4s 8s forwards; /* never stay stuck */
+  animation: splashGone 0s 8s forwards; /* never stay stuck */
 }
 .splash-logo {
   width: 300px;
@@ -127,23 +126,8 @@ body {
   border-radius: 21.9%;
   overflow: hidden;
   background: linear-gradient(135deg, #242424, #000);
-  transition: transform 0.6s cubic-bezier(0.5, 0, 0.15, 1), border-radius 0.6s ease, opacity 0.2s ease 0.5s;
 }
-.splash-logo rect {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: splashBar 0.9s ease-in-out 0.5s infinite alternate;
-}
-.splash-logo rect:nth-child(2n) { animation-delay: 0.7s; }
-.splash-logo rect:nth-child(3n) { animation-delay: 0.9s; }
-.splash.done { background-color: transparent; pointer-events: none; }
-.splash.done .splash-logo { border-radius: 50%; opacity: 0; }
-@keyframes splashBar { to { transform: scaleY(0.55); } }
-@keyframes splashGone { to { opacity: 0; visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) {
-  .splash-logo rect { animation: none; }
-  .splash-logo { transition: opacity 0.3s ease; }
-}
+@keyframes splashGone { to { visibility: hidden; } }
 
 .avatar-btn {
   width: 32px;
@@ -1526,7 +1510,7 @@ body {
   </defs>
 </svg>
 <div class="splash" id="splash" aria-hidden="true">
-  <div class="splash-logo" id="splashLogo">
+  <div class="splash-logo">
     <svg class="app-logo" viewBox="0 0 512 512"><g fill="url(#appLogoFill)"><rect x="83" y="202" width="36" height="108" rx="18"/><rect x="145" y="163" width="36" height="186" rx="18"/><rect x="207" y="118" width="36" height="276" rx="18"/><rect x="269" y="151" width="36" height="210" rx="18"/><rect x="331" y="187" width="36" height="138" rx="18"/><rect x="393" y="217" width="36" height="78" rx="18"/></g></svg>
   </div>
 </div>
@@ -2454,28 +2438,18 @@ body {
     }
   }
 
-  // Opening screen -> Home: the logo flies to its place in the header
+  // Opening screen -> Home, without any animation
   let splashDone = false;
   async function hideSplash() {
     if (splashDone) return;
     splashDone = true;
-    const splash = document.getElementById("splash");
-    const logo = document.getElementById("splashLogo");
     refreshNow();
     const covers = [...viewport.querySelectorAll(".quick-thumb, .st-circ")].slice(0, 10);
     await Promise.race([
       Promise.all(covers.map(img => img.decode().catch(() => {}))),
       new Promise(r => setTimeout(r, 1200))
     ]);
-    const to = viewport.querySelector(".avatar-btn")?.getBoundingClientRect();
-    const from = logo.getBoundingClientRect();
-    if (to && from.width && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
-      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
-      logo.style.transform = `translate(${dx}px, ${dy}px) scale(${to.width / from.width})`;
-    }
-    splash.classList.add("done");
-    setTimeout(() => splash.remove(), 800);
+    document.getElementById("splash").remove();
   }
   setTimeout(hideSplash, 4000); // slow or no internet: open anyway
 
