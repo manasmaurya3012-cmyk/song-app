@@ -2320,6 +2320,7 @@ body {
     queueIdx: -1,
     currentTrack: null,
     currentContext: "",
+    listId: "", // the opened list (playlist, mix, ...) that plays
     isPlaying: false,
     shuffle: false,
     repeat: "off",
@@ -2761,12 +2762,26 @@ body {
     viewport.scrollTop = prevScroll;
   }
 
-  function playTrack(track, queueList = null, contextName = null, tint = null) {
+  // Lists made by the listener: they go on after a song taken from somewhere else
+  const isOwnList = id => /^pl_|^liked_songs$|^local_files$/.test(id || "");
+
+  // Play this song now, then go on with the list that was playing
+  function playInBetween(track) {
+    if (state.currentTrack?.id !== track.id) {
+      state.queue.splice(state.queueIdx + 1, 0, track);
+      state.queueIdx++;
+    }
+    playTrack(track, state.queue);
+  }
+
+  function playTrack(track, queueList = null, contextName = null, tint = null, listId = "") {
     if (!track || !track.src) {
       toast("Audio stream unavailable");
       return;
     }
-    if (Array.isArray(queueList) && queueList.length) {
+    if (queueList && queueList === state.queue && state.queue[state.queueIdx]?.id === track.id) {
+      // next, previous or a tap in the queue: the place is known, also when a song is in it twice
+    } else if (Array.isArray(queueList) && queueList.length) {
       state.queue = queueList.slice();
       state.queueIdx = state.queue.findIndex(t => t.id === track.id);
       if (state.queueIdx < 0) {
@@ -2782,7 +2797,10 @@ body {
 
     if (state.currentTrack?.id !== track.id) noteTaste(track);
     state.currentTrack = track;
-    if (contextName) state.currentContext = contextName;
+    if (contextName) {
+      state.currentContext = contextName;
+      state.listId = listId;
+    }
     if (tint) state.tintColor = tint;
     state.triedFallback = false;
 
@@ -2832,7 +2850,7 @@ body {
     }
   }
 
-  function playNext(fromError = false) {
+  function playNext(fromError = false, tapped = false) {
     if (!state.queue.length) return;
     if (state.repeat === "one" && !fromError) {
       audio.currentTime = 0;
@@ -2845,7 +2863,7 @@ body {
     } else {
       nextIdx = state.queueIdx + 1;
       if (nextIdx >= state.queue.length) {
-        if (state.repeat === "all") nextIdx = 0;
+        if (state.repeat === "all" || tapped) nextIdx = 0;
         else { state.isPlaying = false; updatePlayerUI(); return; }
       }
     }
@@ -2968,7 +2986,7 @@ body {
       play: () => { if (audio.paused) togglePlayPause(); },
       pause: () => { if (!audio.paused) togglePlayPause(); },
       previoustrack: playPrev,
-      nexttrack: () => playNext(false),
+      nexttrack: () => playNext(false, true),
       seekto: d => seekTo(d.seekTime),
       seekbackward: d => seekTo(audio.currentTime - (d.seekOffset || step)),
       seekforward: d => seekTo(audio.currentTime + (d.seekOffset || step))
@@ -3046,7 +3064,7 @@ body {
 
     const detailPlayBtn = document.getElementById("detailPlayBtn");
     if (detailPlayBtn && state.detailView) {
-      const sameContext = state.currentContext === state.detailView.title;
+      const sameContext = state.listId === state.detailView.id;
       detailPlayBtn.classList.toggle("is-playing", playingNow && sameContext);
     }
 
@@ -3274,12 +3292,14 @@ body {
     }).join("") + "</div>";
   }
 
-  function wireTrackRows(container, tracks, contextName, tint) {
+  function wireTrackRows(container, tracks, contextName, tint, listId = "") {
     container.querySelectorAll("[data-play-idx]").forEach(row => {
       row.addEventListener("click", (e) => {
         if (e.target.closest("button")) return;
         const idx = Number(row.dataset.playIdx);
-        playTrack(tracks[idx], tracks, contextName, tint);
+        if (tracks === more.tracks && isOwnList(state.listId)) return playInBetween(tracks[idx]);
+        if (tracks === state.queue) state.queueIdx = idx;
+        playTrack(tracks[idx], tracks, contextName, tint, listId);
       });
     });
     container.querySelectorAll("[data-like-idx]").forEach(btn => {
@@ -4009,7 +4029,7 @@ body {
   function renderDetailView() {
     const d = state.detailView;
     const tracks = d.tracks || [];
-    const playingSame = state.isPlaying && !audio.paused && !audio.ended && state.currentContext === d.title;
+    const playingSame = state.isPlaying && !audio.paused && !audio.ended && state.listId === d.id;
 
     viewport.innerHTML = `
       <div class="detail-hero" style="--detail-tint:${d.tint || "#2e2038"};">
@@ -4042,20 +4062,20 @@ body {
     });
     viewport.querySelector("#detailPlayBtn").addEventListener("click", () => {
       if (!tracks.length) { toast("No tracks available"); return; }
-      if (state.currentContext === d.title && state.currentTrack) {
+      if (state.listId === d.id && state.currentTrack) {
         togglePlayPause();
       } else {
-        playTrack(tracks[0], tracks, d.title, d.tint);
+        playTrack(tracks[0], tracks, d.title, d.tint, d.id);
       }
     });
     viewport.querySelector("#detailShuffleBtn").addEventListener("click", () => {
       if (!tracks.length) return;
       state.shuffle = true;
       const rand = tracks[Math.floor(Math.random() * tracks.length)];
-      playTrack(rand, tracks, d.title, d.tint);
+      playTrack(rand, tracks, d.title, d.tint, d.id);
     });
     if (!d.loading && tracks.length) {
-      wireTrackRows(viewport.querySelector("#detailTracksWrap"), tracks, d.title, d.tint);
+      wireTrackRows(viewport.querySelector("#detailTracksWrap"), tracks, d.title, d.tint, d.id);
     }
   }
 
@@ -4269,6 +4289,7 @@ body {
         if (!pl) return;
         if (!pl.tracks.some(x => x.id === track.id)) {
           pl.tracks.push(track);
+          if (state.listId === pl.id) state.queue.push(track); // it is playing: the new song comes too
           LS.set("sc_playlists", state.playlists);
         }
         closeModal();
@@ -4286,7 +4307,7 @@ body {
       <div id="mQueueList">${renderTrackRows(state.queue)}</div>
     `);
     document.getElementById("mClose").addEventListener("click", closeModal);
-    wireTrackRows(document.getElementById("mQueueList"), state.queue, state.currentContext, state.tintColor);
+    wireTrackRows(document.getElementById("mQueueList"), state.queue, state.currentContext, state.tintColor, state.listId);
   }
 
   document.getElementById("localFileInput").addEventListener("change", (e) => {
@@ -4305,7 +4326,7 @@ body {
     state.localTracks = [...added, ...state.localTracks];
     toast("Imported " + added.length + " local file" + (added.length > 1 ? "s" : ""));
     renderView();
-    playTrack(added[0], state.localTracks, "Local Files", "#14532d");
+    playTrack(added[0], state.localTracks, "Local Files", "#14532d", "local_files");
     e.target.value = "";
   });
 
@@ -4346,7 +4367,7 @@ body {
   });
   document.getElementById("npPlayBtn").addEventListener("click", togglePlayPause);
   document.getElementById("npPrevBtn").addEventListener("click", playPrev);
-  document.getElementById("npNextBtn").addEventListener("click", () => playNext(false));
+  document.getElementById("npNextBtn").addEventListener("click", () => playNext(false, true));
   document.getElementById("npLikeBtn").addEventListener("click", () => toggleLike(state.currentTrack));
   document.getElementById("npQueueBtn").addEventListener("click", openQueueModal);
   document.getElementById("npAddToPlBtn").addEventListener("click", () => openAddToPlaylistModal(state.currentTrack));
