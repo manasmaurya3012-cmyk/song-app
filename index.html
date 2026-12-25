@@ -1764,7 +1764,8 @@ body {
 (() => {
   "use strict";
 
-  const API = "https://saavnx.vercel.app/api/search/songs";
+  const API_ROOT = "https://saavnx.vercel.app/api";
+  const API = API_ROOT + "/search/songs";
   const STREAM_QUALITY = "320kbps";
   const BAD_VERSION_RE = /karaoke|tribute|instrumental|made famous|style of|8d audio|slowed\s*\+?\s*reverb/i;
   const FALLBACK_ART = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%232e2e36'/%3E%3Cstop offset='100%25' stop-color='%23121216'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='url(%23g)'/%3E%3Ccircle cx='100' cy='100' r='36' fill='none' stroke='%231ed760' stroke-width='6' opacity='0.5'/%3E%3Ccircle cx='100' cy='100' r='10' fill='%231ed760'/%3E%3C/svg%3E";
@@ -1966,13 +1967,13 @@ body {
     {
       id: "st_sufi_radio",
       title: "Sufi Nights",
-      subtitle: "Atif Aslam, Kailash Kher, Rahat Fateh Ali Khan",
+      subtitle: "Nooran Sisters, Kailash Kher, Wadali Brothers",
       bg: "#99f6e4",
       tint: "#134e4a",
       queries: [
-        { q: "Atif Aslam", matchArtist: "Atif Aslam", limit: 5 },
+        { q: "Nooran Sisters", matchArtist: "Nooran Sisters", limit: 5 },
         { q: "Kailash Kher", matchArtist: "Kailash Kher", limit: 5 },
-        { q: "Rahat Fateh Ali Khan", matchArtist: "Rahat Fateh Ali Khan", limit: 4 }
+        { q: "Wadali Brothers", matchArtist: "Wadali Brothers", limit: 4 }
       ],
       type: "music"
     },
@@ -2033,11 +2034,11 @@ body {
     {
       id: "mix_sufi",
       title: "Sufi Soul Mix",
-      subtitle: "Atif Aslam, Kailash Kher, Coke Studio",
+      subtitle: "Javed Ali, Kailash Kher, Coke Studio",
       accent: "#1ed760",
       tint: "#144827",
       queries: [
-        { q: "Atif Aslam", matchArtist: "Atif Aslam", limit: 6 },
+        { q: "Javed Ali", matchArtist: "Javed Ali", limit: 6 },
         { q: "Kailash Kher", matchArtist: "Kailash Kher", limit: 5 },
         { q: "Kun Faya Kun", matchTitle: "Kun Faya Kun", limit: 3 }
       ],
@@ -2184,8 +2185,9 @@ body {
   // What the listener plays and likes, kept on this phone only: { "Artist": score }
   function noteTaste(track) {
     if (!track || String(track.id).startsWith("local_")) return;
+    learnArtists(track, true);
     const taste = LS.get("sc_taste", {}) || {};
-    for (const name of String(track.artist || "").split(", ").slice(0, 2)) {
+    for (const name of trackSingers(track).map(a => a.name).slice(0, 2)) {
       if (name && name !== "Unknown Artist") taste[name] = (Number(taste[name]) || 0) + 1;
     }
     const top = Object.entries(taste).sort((a, b) => b[1] - a[1]).slice(0, 40);
@@ -2195,7 +2197,7 @@ body {
   function tasteArtists() {
     const score = new Map(Object.entries(LS.get("sc_taste", {}) || {}));
     for (const t of LS.get("sc_liked", []) || []) {
-      const name = String(t?.artist || "").split(", ")[0];
+      const name = t && trackSingers(t)[0]?.name;
       if (name && !String(t.id).startsWith("local_")) score.set(name, (Number(score.get(name)) || 0) + 2);
     }
     return [...score].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
@@ -2352,10 +2354,37 @@ body {
     }, 2400);
   }
 
-  // The artist line also names composers and lyricists; this keeps only who sings
+  const nameKey = n => normText(n) || String(n || "").trim().toLowerCase();
+
+  // Who sings, as [{ id, name }]. "primary" is right but also names composers and lyricists. The roles
+  // tell them apart, but for some songs the server sends the roles of another song: use them only when
+  // they know every primary artist.
   function singersOf(raw) {
-    const all = Array.isArray(raw.artists?.all) ? raw.artists.all : [];
-    return [...new Set(all.filter(a => a?.role === "singer").map(a => decodeEntities(a.name)).filter(Boolean))];
+    const primary = (Array.isArray(raw.artists?.primary) ? raw.artists.primary : [])
+      .filter(a => a?.name).map(a => ({ id: String(a.id || ""), name: decodeEntities(a.name) }));
+    const all = (Array.isArray(raw.artists?.all) ? raw.artists.all : []).filter(a => a?.name);
+    const known = new Set(all.map(a => nameKey(decodeEntities(a.name))));
+    const sing = new Set(all.filter(a => a.role === "singer").map(a => nameKey(decodeEntities(a.name))));
+    const singers = primary.filter(a => sing.has(nameKey(a.name)));
+    return singers.length && primary.every(a => known.has(nameKey(a.name))) ? singers : primary;
+  }
+
+  // Ids of the artists met so far: a search by name does not find small artists, their id does
+  const artistIds = new Map(Object.entries(LS.get("sc_artist_ids", {}) || {}));
+  function learnArtists(track, keep) {
+    for (const a of track.by || []) if (a.id) artistIds.set(nameKey(a.name), a.id);
+    if (!keep) return;
+    const kept = new Map(Object.entries(LS.get("sc_artist_ids", {}) || {}));
+    for (const a of track.by || []) if (a.id) { kept.delete(nameKey(a.name)); kept.set(nameKey(a.name), a.id); }
+    LS.set("sc_artist_ids", Object.fromEntries([...kept].slice(-200)));
+  }
+
+  // The whole name must match, so "KK" is not found in "Ikka"
+  function isBy(track, name) {
+    const strip = n => nameKey(String(n).replace(/^the\s+/i, ""));
+    const want = strip(name);
+    const names = track.by?.length ? track.by.map(a => a.name) : [track.artist || ""];
+    return names.some(n => [n, ...n.split(/,|&|\|/)].some(x => strip(x) === want));
   }
 
   function mapSaavnSong(raw) {
@@ -2381,7 +2410,7 @@ body {
       id: String(raw.id || src),
       title: decodeEntities(raw.name || raw.title || "Untitled"),
       artist: artists || "Unknown Artist",
-      singers: singersOf(raw),
+      by: singersOf(raw),
       album: decodeEntities(raw.album?.name || ""),
       dur: Number(raw.duration) || 0,
       cover,
@@ -2391,7 +2420,7 @@ body {
   }
 
   // Results stay on the phone for a day, so opening the app again needs few requests
-  const SAVED = "soundcast-songs-v1";
+  const SAVED = "soundcast-songs-v2";
   const SAVED_MS = 24 * 60 * 60 * 1000;
   const savedUrl = key => "https://saved.invalid/" + encodeURIComponent(key);
 
@@ -2437,10 +2466,59 @@ body {
     }
   }
 
+  async function getJson(url, signal, background) {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        const res = await fetch(url, { signal });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+      } catch (err) {
+        // the server refuses a request now and then: a search tries again, and the shelves wait for it
+        if (signal.aborted || background || attempt === 4 || !navigator.onLine) throw err;
+        quietUntil = Math.max(quietUntil, Date.now() + 2500);
+        await new Promise(r => setTimeout(r, 700 * attempt));
+        if (signal.aborted) throw err;
+      }
+    }
+  }
+
+  // One request outside the search: part of an artist's songs, one song, or a search for an artist
+  async function lookUp(path, once) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 16000);
+    try { return (await getJson(API_ROOT + path, ctrl.signal, once)).data; } finally { clearTimeout(timer); }
+  }
+
+  // The songs of one artist by id, 10 at a time. (The artist's own page has them all at once,
+  // but the server cannot open it for some artists.)
+  async function artistSongs(id, page) {
+    const key = "artist::" + id + "::" + page;
+    let part = apiCache.get(key) || await readSaved(key);
+    if (!part) {
+      const data = await lookUp("/artists/" + encodeURIComponent(id) + "/songs?page=" + page);
+      const raw = data?.songs || [];
+      part = raw.map(mapSaavnSong).filter(t => t && t.by.some(a => a.id === String(id)));
+      // the server leaves out doubles, so a short part does not mean the end
+      if (!raw.length || (page + 1) * 10 >= Number(data.total || 0)) part.push({ end: true });
+      if (part.length) save(key, part);
+    }
+    apiCache.set(key, part);
+    return { tracks: part.filter(t => !t.end), end: part.some(t => t.end) };
+  }
+
+  async function findArtistId(name, once) {
+    const key = nameKey(name);
+    if (!artistIds.has(key)) {
+      const found = (await lookUp("/search/artists?query=" + encodeURIComponent(name) + "&limit=5", once))?.results || [];
+      artistIds.set(key, String(found.find(a => nameKey(decodeEntities(a.name)) === key)?.id || ""));
+    }
+    return artistIds.get(key);
+  }
+
   async function fetchSongs(query, limit = 14, signal, opts = {}) {
     const q = (query || "").trim();
     if (!q) return [];
-    const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "") + "::" + (opts.page || 1);
+    const cacheKey = q.toLowerCase() + "::" + limit + "::" + (opts.matchArtist || "") + "::" + (opts.matchTitle || "") + "::" + (opts.page || 1) + (opts.typed ? "::typed" : "");
     if (apiCache.has(cacheKey)) return apiCache.get(cacheKey);
     const saved = await readSaved(cacheKey);
     if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
@@ -2458,32 +2536,19 @@ body {
     }
     try {
       const fetchLimit = (opts.matchArtist || opts.matchTitle) ? Math.max(limit * 2, 12) : limit;
-      let data;
-      for (let attempt = 1; ; attempt++) {
-        try {
-          const res = await fetch(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit + (opts.page > 1 ? "&page=" + opts.page : ""), { signal: ctrl.signal });
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          data = await res.json();
-          break;
-        } catch (err) {
-          // the server refuses a request now and then: a search tries again, and the shelves wait for it
-          if (ctrl.signal.aborted || opts.background || attempt === 4 || !navigator.onLine) throw err;
-          quietUntil = Math.max(quietUntil, Date.now() + 2500);
-          await new Promise(r => setTimeout(r, 700 * attempt));
-          if (ctrl.signal.aborted) throw err;
-        }
-      }
+      const data = await getJson(API + "?query=" + encodeURIComponent(q) + "&limit=" + fetchLimit + (opts.page > 1 ? "&page=" + opts.page : ""), ctrl.signal, opts.background);
       const raw = Array.isArray(data?.data?.results) ? data.data.results : [];
       const seen = new Set();
       const mapped = [];
-      const wantArt = opts.matchArtist ? normText(opts.matchArtist) : "";
+      const wantArt = opts.matchArtist || "";
       const wantTitle = opts.matchTitle ? normText(opts.matchTitle) : "";
 
       for (const item of raw) {
         const t = mapSaavnSong(item);
         if (!t) continue;
         if ((wantArt || wantTitle) && BAD_VERSION_RE.test(t.title)) continue;
-        if (wantArt && !normText(t.artist).includes(wantArt)) continue;
+        learnArtists(t);
+        if (wantArt && !isBy(t, wantArt)) continue;
         if (wantTitle && !normText(t.title).includes(wantTitle)) continue;
         const k = normText(t.title) + "::" + normText(t.artist);
         if (seen.has(k)) continue;
@@ -2492,20 +2557,29 @@ body {
         if (mapped.length >= limit) break;
       }
 
-      if (!mapped.length && raw.length && !(opts.page > 1)) {
-        for (const item of raw) {
-          const t = mapSaavnSong(item);
-          if (!t || BAD_VERSION_RE.test(t.title)) continue;
-          const k = normText(t.title) + "::" + normText(t.artist);
-          if (seen.has(k)) continue;
-          seen.add(k);
-          mapped.push(t);
-          if (mapped.length >= limit) break;
-        }
+      // Hardly found by name: ask for the artist's own songs, never fill up with someone else's.
+      // A plain search does the same when nothing found carries the words that were typed.
+      let partOnly = false; // then it is asked again next time
+      const words = nameKey(q);
+      const missed = wantArt ? mapped.length < Math.min(4, limit)
+        : opts.typed && words.length > 1 && !raw.some(r => nameKey(decodeEntities(r.name) + " " + (r.artists?.primary || []).map(a => a?.name).join(" ")).includes(words));
+      if (missed && !(opts.page > 1)) {
+        try {
+          const id = await findArtistId(wantArt || q, true);
+          const own = [];
+          for (let page = 0; id && own.length < limit && page < 3; page++) {
+            const part = await artistSongs(id, page);
+            own.push(...part.tracks);
+            if (part.end) break;
+          }
+          const has = new Set(own.map(t => t.id));
+          if (own.length) mapped.splice(0, mapped.length, ...[...own, ...mapped.filter(t => wantArt && !has.has(t.id))].slice(0, limit));
+        } catch { partOnly = true; }
+        if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
       }
 
-      apiCache.set(cacheKey, mapped);
-      if (mapped.length) save(cacheKey, mapped);
+      if (!partOnly) apiCache.set(cacheKey, mapped);
+      if (!partOnly && mapped.length) save(cacheKey, mapped);
       return mapped;
     } finally {
       clearTimeout(timer);
@@ -2591,18 +2665,19 @@ body {
 
   async function bootstrapContent() {
     // One singer per card is enough for its cover; openDetail() loads the others
-    const taste1 = x => {
-      if (x.queries.length < 2) return x.queries;
+    const card = x => {
+      if (x.queries.length < 2) return { id: x.id, queries: x.queries };
       partialIds.add(x.id);
-      return shuffled(x.queries).slice(0, 1);
+      const [first, ...others] = shuffled(x.queries);
+      return { id: x.id, queries: [first], others };
     };
     const tasks = [
-      ...QUICK_PICKS.map(x => ({ id: x.id, queries: taste1(x) })),
-      ...RECOMMENDED_STATIONS.map(x => ({ id: x.id, queries: taste1(x) })),
-      ...TOP_MIXES.map(x => ({ id: x.id, queries: taste1(x) })),
+      ...QUICK_PICKS.map(card),
+      ...RECOMMENDED_STATIONS.map(card),
+      ...TOP_MIXES.map(card),
       { id: QUICK_SONG_FEED.id, queries: QUICK_SONG_FEED.queries },
       ...POPULAR_ARTISTS.map(x => ({ id: x.id, queries: [{ q: x.query, matchArtist: x.name, limit: 10 }] })),
-      ...MOOD_SPOTLIGHTS.map(x => ({ id: x.id, queries: taste1(x) })),
+      ...MOOD_SPOTLIGHTS.map(card),
       { id: FRESH_HITS_FEED.id, queries: FRESH_HITS_FEED.queries },
     ];
     await loadShelves(tasks);
@@ -2637,7 +2712,11 @@ body {
 
   async function loadShelves(tasks) {
     await runPool(tasks, 3, async (task) => {
-      const tracks = await fetchCollectionQueries(task.queries, true);
+      let tracks = await fetchCollectionQueries(task.queries, true);
+      for (const other of task.others || []) {
+        if (tracks.length) break;
+        tracks = await fetchCollectionQueries([other], true);
+      }
       if (tracks.length) {
         state.mediaCache[task.id] = tracks;
         if (task.isArtist) {
@@ -2992,59 +3071,78 @@ body {
   }
 
   // MORE BY THE SINGER: the list below the player controls
-  const more = { singer: "", picked: "", pickedIn: null, tracks: [], keys: new Set(), page: 0, busy: false, done: false, failed: false, drawn: "" };
-  const MORE_PAGE = 40;
-  const moreContext = () => "More by " + more.singer;
+  const more = { singer: null, picked: "", pickedIn: null, tracks: [], keys: new Set(), step: 0, busy: false, done: false, failed: false, drawn: "" };
+  const moreContext = () => "More by " + (more.singer?.name || "");
 
   function trackSingers(t) {
-    if (Array.isArray(t.singers) && t.singers.length) return t.singers;
-    return (t.artist || "").split(",").map(x => x.trim()).filter(x => x && x !== "Unknown Artist");
+    if (t.by?.length) return t.by;
+    if (String(t.id).startsWith("local_")) return [];
+    return (t.artist || "").split(",").map(x => x.trim()).filter(x => x && x !== "Unknown Artist").map(name => ({ id: "", name }));
   }
 
   const songKey = t => normText(t.title.replace(/[([]\s*from\b.*$/i, "")) || t.id;
 
   // The singer tapped in this list; else the one that was searched or opened; else the one shown before; else the first
-  function pickSinger(names) {
+  function pickSinger(singers) {
     const context = state.currentContext || "";
-    if (more.pickedIn === context && names.includes(more.picked)) return more.picked;
-    const searched = normText(context.replace(/^Search: /, ""));
-    const isIt = n => {
-      const name = normText(n);
+    const named = name => singers.find(a => nameKey(a.name) === nameKey(name));
+    if (more.pickedIn === context && named(more.picked)) return named(more.picked);
+    const searched = normText(context.replace(/^(Search: |More by )/, ""));
+    const isIt = a => {
+      const name = normText(a.name);
       return name && (searched.includes(name) || (context.startsWith("Search: ") && searched.length > 2 && name.includes(searched)));
     };
-    return names.find(isIt) || (names.includes(more.singer) ? more.singer : names[0]) || "";
+    return singers.find(isIt) || (more.singer && named(more.singer.name)) || singers[0] || null;
   }
 
-  function showSinger(name) {
-    Object.assign(more, { singer: name, tracks: [], keys: new Set(), page: 0, busy: false, done: false, failed: false, drawn: "" });
+  function showSinger(singer) {
+    Object.assign(more, { singer, tracks: [], keys: new Set(), step: 0, busy: false, done: false, failed: false, drawn: "" });
+    updateMoreBy();
+  }
+
+  const asked = new Map(); // track id: true when answered
+  const sameSinger = (a, b) => a === b || Boolean(a && b && (a.id && b.id ? a.id === b.id : nameKey(a.name) === nameKey(b.name)));
+
+  // Songs liked or saved before the ids were kept: ask the server who sings them
+  async function nameSingers(track) {
+    asked.set(track.id, false);
+    try {
+      const song = mapSaavnSong((await lookUp("/songs/" + encodeURIComponent(track.id)))?.[0]);
+      if (song?.by.length) track.by = song.by;
+    } catch {}
+    asked.set(track.id, true);
+    learnArtists(track, true);
     updateMoreBy();
   }
 
   function updateMoreBy() {
-    if (!state.npOpen || !state.currentTrack) return; // nothing is loaded until the player is opened
-    const names = trackSingers(state.currentTrack);
-    const want = pickSinger(names);
-    if (want !== more.singer) return showSinger(want);
+    const track = state.currentTrack;
+    if (!state.npOpen || !track) return; // nothing is loaded until the player is opened
+    const singers = trackSingers(track);
+    if (singers.length && !track.by?.length && !asked.has(track.id)) nameSingers(track);
+    const want = pickSinger(singers);
+    const waiting = singers.length > 0 && !track.by?.length && !asked.get(track.id);
+    if (!sameSinger(want, more.singer)) return showSinger(want);
     document.getElementById("npMore").style.display = want ? "" : "none";
     if (!want) return;
 
     // redraw the rows only when something in them changed
-    const now = [state.currentTrack.id, more.tracks.length, more.busy, more.done, more.failed, state.liked.map(t => t.id)].join("|");
+    const now = [track.id, singers.length, more.tracks.length, more.busy, more.done, more.failed, waiting, state.liked.map(t => t.id)].join("|");
     if (now !== more.drawn) {
       more.drawn = now;
       document.getElementById("npMoreTitle").textContent = moreContext();
       const chips = document.getElementById("npMoreChips");
-      chips.innerHTML = names.length < 2 ? "" : names.map((n, i) =>
-        `<button class="chip ${n === want ? "active" : ""}" data-singer-idx="${i}">${escHtml(n)}</button>`).join("");
+      chips.innerHTML = singers.length < 2 ? "" : singers.map((a, i) =>
+        `<button class="chip ${a.name === want.name ? "active" : ""}" data-singer-idx="${i}">${escHtml(a.name)}</button>`).join("");
       const active = chips.querySelector(".active");
       if (active) chips.scrollLeft = active.offsetLeft - chips.offsetLeft - (chips.clientWidth - active.offsetWidth) / 2;
       chips.querySelectorAll("[data-singer-idx]").forEach(btn => {
         btn.addEventListener("click", () => {
-          const name = names[Number(btn.dataset.singerIdx)];
-          if (name === more.singer) return;
-          more.picked = name;
+          const singer = singers[Number(btn.dataset.singerIdx)];
+          if (singer.name === more.singer.name) return;
+          more.picked = singer.name;
           more.pickedIn = state.currentContext || "";
-          showSinger(name);
+          showSinger(singer);
         });
       });
       const list = document.getElementById("npMoreList");
@@ -3052,11 +3150,11 @@ body {
       wireTrackRows(list, more.tracks, moreContext(), null);
       const note = document.getElementById("npMoreNote");
       note.innerHTML = more.failed ? 'Could not load the songs.<br><button>Try again</button>'
-        : more.busy ? "Loading songs..."
+        : more.busy || (waiting && !more.tracks.length) ? "Loading songs..."
         : more.done && !more.tracks.length ? "No more songs found." : "";
       note.querySelector("button")?.addEventListener("click", () => { more.failed = false; loadMoreBy(); });
     }
-    if (!more.page && !more.busy && !more.failed && !more.done) loadMoreBy();
+    if (!more.step && !more.busy && !more.failed && !more.done && !waiting) loadMoreBy();
   }
 
   async function loadMoreBy() {
@@ -3067,14 +3165,16 @@ body {
     more.busy = true;
     updateMoreBy();
     try {
-      // about half of a result page is by the singer, so go on until there is a screenful
-      for (let added = 0, pages = 0; added < 12 && pages < 4 && !more.done; pages++) {
-        const found = await fetchForShelf(singer, MORE_PAGE, { page: more.page + 1 });
+      if (!singer.id) singer.id = await findArtistId(singer.name);
+      if (stale()) return;
+      if (!singer.id) more.done = true;
+      for (let added = 0, steps = 0; added < 12 && steps < 6 && !more.done; steps++) {
+        const part = await artistSongs(singer.id, more.step);
         if (stale()) return;
-        more.page++;
-        if (!found.length) more.done = true;
-        const fresh = found.filter(t => {
-          if (!trackSingers(t).some(n => normText(n) === normText(singer)) || BAD_VERSION_RE.test(t.title)) return false;
+        more.step++;
+        more.done = part.end;
+        const fresh = part.tracks.filter(t => {
+          if (BAD_VERSION_RE.test(t.title)) return false;
           const k = songKey(t);
           return !keys.has(k) && keys.add(k);
         });
@@ -3567,7 +3667,7 @@ body {
     state.searchError = "";
     renderSearchBody();
     try {
-      const tracks = await fetchSongs(q, 20, searchAbort.signal);
+      const tracks = await fetchSongs(q, 20, searchAbort.signal, { typed: true });
       state.searchResults = tracks;
       state.searchLoading = false;
       renderSearchBody();
@@ -4117,7 +4217,7 @@ body {
         <h3>Add Artists</h3>
         <button class="icon-btn" id="mClose">✕</button>
       </div>
-      <input type="text" id="addArtInput" class="modal-input" placeholder="Artist name (e.g. Atif Aslam, Pritam)" />
+      <input type="text" id="addArtInput" class="modal-input" placeholder="Artist name (e.g. Arijit Singh, Pritam)" />
       <button class="btn-primary" id="addArtSave">Add to Library</button>
     `);
     const inp = document.getElementById("addArtInput");

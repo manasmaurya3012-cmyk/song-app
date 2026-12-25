@@ -18,7 +18,7 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  const keep = [CACHE, FONT_CACHE, "soundcast-songs-v1"]; // the last one belongs to index.html
+  const keep = [CACHE, FONT_CACHE, "soundcast-songs-v2"]; // the last one belongs to index.html
   event.waitUntil(
     caches.keys()
       // Only touch this app's caches: other sites on the same github.io origin share this storage.
